@@ -13,8 +13,14 @@
   <div style="display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 1.5rem;">
     <form action="/github/audit" method="POST" style="background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 1rem 1.25rem; margin: 0; display: flex; gap: 0.75rem; align-items: flex-end;">
       <div style="flex: 1;">
-        <label for="repo" style="font-size: 0.85rem; font-weight: 600; color: var(--text-muted);">Repository or Directory to Audit:</label>
-        <input type="text" id="repo" name="repo" value="." placeholder="e.g. . (local repo) or github.com/p4prince2/job-agent-local" style="margin-top: 0.25rem;" required>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem;">
+          <label for="repo" style="font-size: 0.85rem; font-weight: 600; color: var(--text-muted); margin: 0;">Repository or Directory to Audit:</label>
+          <div style="display: flex; gap: 0.3rem;">
+            <button type="button" class="btn btn-secondary" style="font-size: 0.7rem; padding: 0.15rem 0.45rem;" onclick="document.getElementById('repo').value='.'">Local (.)</button>
+            <button type="button" class="btn btn-secondary" style="font-size: 0.7rem; padding: 0.15rem 0.45rem;" onclick="document.getElementById('repo').value='p4prince2/job-agent-local'">p4prince2/job-agent-local</button>
+          </div>
+        </div>
+        <input type="text" id="repo" name="repo" value="." placeholder="e.g. . (local repo) or github.com/p4prince2/job-agent-local" style="margin-top: 0;" required>
       </div>
       <button type="submit" class="btn btn-primary" style="white-space: nowrap; height: 42px;">🔍 Run Repository Audit</button>
     </form>

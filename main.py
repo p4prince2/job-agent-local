@@ -799,6 +799,27 @@ def clear_completed_work_items(db: Session = Depends(get_db)):
     return RedirectResponse(url="/work", status_code=303)
 
 
+@app.post("/work/snooze-all-overdue")
+def snooze_all_overdue_work_items_endpoint(
+    days: int = Form(1),
+    db: Session = Depends(get_db)
+):
+    """Batches all currently overdue tasks and bumps their due date forward to today + N days."""
+    today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    overdue_items = db.query(WorkItem).filter(
+        WorkItem.status != "done",
+        WorkItem.due_date != None,
+        WorkItem.due_date < today_str
+    ).all()
+    count = len(overdue_items)
+    new_due = (datetime.now(timezone.utc).date() + timedelta(days=days)).strftime("%Y-%m-%d")
+    for it in overdue_items:
+        it.due_date = new_due
+    db.commit()
+    logger.info(f"Snoozed {count} overdue work items to {new_due} (+{days}d)")
+    return RedirectResponse(url="/work", status_code=303)
+
+
 @app.post("/work/complete-all")
 def complete_all_work_items_endpoint(
     tag: Optional[str] = Form(None),
@@ -1664,6 +1685,19 @@ def backup_database_endpoint():
         filename=backup_filename,
         media_type="application/x-sqlite3"
     )
+
+
+@app.post("/settings/vacuum")
+def vacuum_database_endpoint(db: Session = Depends(get_db)):
+    """Defragments SQLite database file, reclaims deleted page space, and optimizes queries."""
+    import time
+    t0 = time.perf_counter()
+    from sqlalchemy import text
+    db.execute(text("VACUUM"))
+    db.commit()
+    elapsed_ms = round((time.perf_counter() - t0) * 1000, 2)
+    logger.info(f"Database VACUUM optimization completed in {elapsed_ms} ms")
+    return RedirectResponse(url="/settings", status_code=303)
 
 
 @app.post("/settings/self-test", response_class=HTMLResponse)

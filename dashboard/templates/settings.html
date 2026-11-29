@@ -145,6 +145,15 @@
         </div>
 
         <div style="margin-top: 0.85rem; padding-top: 0.75rem; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+          <span style="font-size: 0.8rem; color: var(--text-muted);">Storage Optimization &amp; Defragmentation:</span>
+          <form action="/settings/vacuum" method="POST" style="margin: 0;">
+            <button type="submit" class="btn btn-secondary" style="font-size: 0.8rem; padding: 0.35rem 0.75rem;" title="Run VACUUM to reclaim free pages and defragment SQLite database">
+              🗜️ Defragment &amp; Optimize (VACUUM)
+            </button>
+          </form>
+        </div>
+
+        <div style="margin-top: 0.85rem; padding-top: 0.75rem; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
           <span style="font-size: 0.8rem; color: var(--text-muted);">End-to-End Health Verification:</span>
           <form action="/settings/self-test" method="POST"
                 hx-post="/settings/self-test"

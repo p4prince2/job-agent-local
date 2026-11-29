@@ -105,6 +105,14 @@
               <a href="/work?due=overdue{% if selected_tag != 'all' %}&tag={{ selected_tag }}{% endif %}{% if selected_status != 'all' %}&status={{ selected_status }}{% endif %}{% if selected_priority != 'all' %}&priority={{ selected_priority }}{% endif %}{% if search_query %}&q={{ search_query }}{% endif %}" class="btn btn-secondary" style="font-size: 0.75rem; padding: 0.2rem 0.5rem; {% if selected_due == 'overdue' %}background: #DC2626; color: white; border-color: #DC2626;{% endif %}">
                 ⚠️ Overdue{% if overdue_count > 0 %} ({{ overdue_count }}){% endif %}
               </a>
+              {% if overdue_count > 0 %}
+              <form action="/work/snooze-all-overdue" method="POST" style="margin: 0; display: inline;" onsubmit="return confirm('Snooze all {{ overdue_count }} overdue task(s) by +1 day (to tomorrow)?');">
+                <input type="hidden" name="days" value="1">
+                <button type="submit" class="btn btn-secondary" style="font-size: 0.72rem; padding: 0.2rem 0.45rem; color: #D97706; border-color: #D97706;" title="Reschedule all overdue tasks to tomorrow">
+                  ⏰ Snooze (+1d)
+                </button>
+              </form>
+              {% endif %}
               <a href="/work?due=today{% if selected_tag != 'all' %}&tag={{ selected_tag }}{% endif %}{% if selected_status != 'all' %}&status={{ selected_status }}{% endif %}{% if selected_priority != 'all' %}&priority={{ selected_priority }}{% endif %}{% if search_query %}&q={{ search_query }}{% endif %}" class="btn btn-secondary" style="font-size: 0.75rem; padding: 0.2rem 0.5rem; {% if selected_due == 'today' %}background: #D97706; color: white; border-color: #D97706;{% endif %}">
                 🚨 Today{% if today_count > 0 %} ({{ today_count }}){% endif %}
               </a>

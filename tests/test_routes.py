@@ -1539,6 +1539,44 @@ Architecture diagram with SQLite and local LLM icons.
         data = json.loads(resp.text)
         self.assertIsInstance(data, list)
 
+    def test_work_snooze_all_overdue(self):
+        import uuid
+        from datetime import datetime, timezone, timedelta
+        from db.session import SessionLocal
+        from db.models import WorkItem
+
+        uid = uuid.uuid4().hex[:6]
+        db = SessionLocal()
+        item1 = WorkItem(title=f"Overdue Task 1 {uid}", project_tag="gate_prep", status="todo", due_date="2020-01-01")
+        item2 = WorkItem(title=f"Overdue Task 2 {uid}", project_tag="ai_ml", status="todo", due_date="2020-01-02")
+        item3 = WorkItem(title=f"Future Task {uid}", project_tag="github", status="todo", due_date="2099-01-01")
+        item4 = WorkItem(title=f"Done Past Task {uid}", project_tag="content", status="done", due_date="2020-01-01")
+        db.add_all([item1, item2, item3, item4])
+        db.commit()
+        db.close()
+
+        resp = self.client.post("/work/snooze-all-overdue", data={"days": 2}, follow_redirects=False)
+        self.assertEqual(resp.status_code, 303)
+
+        expected_due = (datetime.now(timezone.utc).date() + timedelta(days=2)).strftime("%Y-%m-%d")
+
+        db = SessionLocal()
+        res1 = db.query(WorkItem).filter(WorkItem.title == f"Overdue Task 1 {uid}").first()
+        res2 = db.query(WorkItem).filter(WorkItem.title == f"Overdue Task 2 {uid}").first()
+        res3 = db.query(WorkItem).filter(WorkItem.title == f"Future Task {uid}").first()
+        res4 = db.query(WorkItem).filter(WorkItem.title == f"Done Past Task {uid}").first()
+
+        self.assertEqual(res1.due_date, expected_due)
+        self.assertEqual(res2.due_date, expected_due)
+        self.assertEqual(res3.due_date, "2099-01-01")
+        self.assertEqual(res4.due_date, "2020-01-01")
+        db.close()
+
+    def test_settings_vacuum_endpoint(self):
+        resp = self.client.post("/settings/vacuum", follow_redirects=False)
+        self.assertEqual(resp.status_code, 303)
+        self.assertEqual(resp.headers.get("location"), "/settings")
+
 
 if __name__ == "__main__":
     unittest.main()
