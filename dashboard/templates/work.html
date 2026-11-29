@@ -72,6 +72,9 @@
             <a href="/work/export?tag={{ selected_tag }}&status={{ selected_status }}&priority={{ selected_priority }}&due={{ selected_due }}&format=json" class="btn btn-secondary" style="font-size: 0.75rem; padding: 0.25rem 0.6rem; text-decoration: none;" title="Download tasks as JSON payload">
               📦 Export .json
             </a>
+            <a href="/work/export?tag={{ selected_tag }}&status={{ selected_status }}&priority={{ selected_priority }}&due={{ selected_due }}&format=ics" class="btn btn-secondary" style="font-size: 0.75rem; padding: 0.25rem 0.6rem; text-decoration: none;" title="Download tasks as iCalendar (.ics) for Google Calendar or Outlook">
+              📅 Export .ics
+            </a>
             <form action="/work/complete-all" method="POST" style="margin: 0;" onsubmit="return confirm('Mark all {{ selected_tag }} tasks as completed?');">
               <input type="hidden" name="tag" value="{{ selected_tag }}">
               <button type="submit" class="btn btn-secondary" style="font-size: 0.75rem; padding: 0.25rem 0.6rem; color: #059669;" title="Mark all matching tasks as done">

@@ -269,10 +269,41 @@ def rerun_task_endpoint(
 
 
 @app.get("/tasks/export/{task_id}")
-def export_task_audit_endpoint(task_id: int, db: Session = Depends(get_db)):
+def export_task_audit_endpoint(
+    task_id: int,
+    format: Optional[str] = "md",
+    db: Session = Depends(get_db)
+):
     task = db.query(Task).filter(Task.id == task_id).first()
     if not task:
         raise HTTPException(status_code=404, detail="Task not found")
+
+    if format and format.lower() == "json":
+        data = {
+            "id": task.id,
+            "raw_input": task.raw_input,
+            "status": task.status,
+            "routed_agents": task.get_routed_agents(),
+            "executive_summary": task.executive_summary,
+            "created_at": task.created_at.isoformat(),
+            "completed_at": task.completed_at.isoformat() if task.completed_at else None,
+            "duration_seconds": task.get_duration_seconds(),
+            "agent_runs": [{
+                "id": run.id,
+                "agent_name": run.agent_name,
+                "status": run.status,
+                "output": run.output,
+                "started_at": run.started_at.isoformat() if run.started_at else None,
+                "finished_at": run.finished_at.isoformat() if run.finished_at else None,
+                "duration_seconds": run.get_duration_seconds()
+            } for run in task.agent_runs]
+        }
+        filename = f"task_{task.id}_audit.json"
+        return Response(
+            content=json.dumps(data, indent=2),
+            media_type="application/json; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'}
+        )
 
     filename = f"task_{task.id}_audit.md"
     body = f"# Task #{task.id} Audit Report\n\n"
@@ -534,10 +565,41 @@ def delete_draft_endpoint(request: Request, draft_id: int, db: Session = Depends
 
 
 @app.get("/drafts/export/{draft_id}")
-def export_draft_endpoint(draft_id: int, db: Session = Depends(get_db)):
+def export_draft_endpoint(
+    draft_id: int,
+    format: Optional[str] = "md",
+    db: Session = Depends(get_db)
+):
     draft = db.query(Draft).filter(Draft.id == draft_id).first()
     if not draft:
         raise HTTPException(status_code=404, detail="Draft not found")
+
+    if format and format.lower() == "json":
+        data = {
+            "id": draft.id,
+            "platform": draft.platform,
+            "type": draft.type,
+            "status": draft.status,
+            "source_ref": draft.source_ref,
+            "content": draft.content,
+            "metrics": draft.get_metrics(),
+            "created_at": draft.created_at.isoformat()
+        }
+        filename = f"draft_{draft.platform}_{draft.id}.json"
+        return Response(
+            content=json.dumps(data, indent=2),
+            media_type="application/json; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'}
+        )
+
+    if format and format.lower() == "txt":
+        filename = f"draft_{draft.platform}_{draft.id}.txt"
+        return Response(
+            content=draft.content,
+            media_type="text/plain; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'}
+        )
+
     filename = f"draft_{draft.platform}_{draft.id}.md"
     body = f"# Prince AI Team Draft #{draft.id} ({draft.platform.upper()})\n\n"
     if draft.source_ref:
@@ -767,6 +829,45 @@ def export_work_items_endpoint(
         return Response(
             content=output.getvalue(),
             media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'}
+        )
+
+    if format and format.lower() == "ics":
+        lines = [
+            "BEGIN:VCALENDAR",
+            "VERSION:2.0",
+            "PRODID:-//Prince AI Team//Daily Work Tasks//EN",
+            "CALSCALE:GREGORIAN",
+            "METHOD:PUBLISH"
+        ]
+        now_stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        for it in items:
+            lines.append("BEGIN:VEVENT")
+            lines.append(f"UID:work-item-{it.id}@prince-ai-team.local")
+            lines.append(f"DTSTAMP:{now_stamp}")
+            if it.due_date:
+                dt_clean = it.due_date.replace("-", "")
+                lines.append(f"DTSTART;VALUE=DATE:{dt_clean}")
+                lines.append(f"DTEND;VALUE=DATE:{dt_clean}")
+            else:
+                created_date = it.created_at.strftime("%Y%m%d")
+                lines.append(f"DTSTART;VALUE=DATE:{created_date}")
+                lines.append(f"DTEND;VALUE=DATE:{created_date}")
+            safe_title = it.title.replace("\n", " ").replace(";", "\\;").replace(",", "\\,")
+            lines.append(f"SUMMARY:[{it.project_tag.upper()}] {safe_title}")
+            desc = f"Priority: {it.priority.upper()}\\nStatus: {it.status.upper()}\\nTag: {it.project_tag}"
+            if it.parent_id:
+                desc += f"\\nSubtask of #{it.parent_id}"
+            lines.append(f"DESCRIPTION:{desc}")
+            lines.append(f"STATUS:{'COMPLETED' if it.status == 'done' else 'CONFIRMED'}")
+            lines.append("END:VEVENT")
+        lines.append("END:VCALENDAR")
+        lines.append("")
+        content = "\r\n".join(lines)
+        filename = f"work_items_{tag or 'all'}.ics"
+        return Response(
+            content=content,
+            media_type="text/calendar; charset=utf-8",
             headers={"Content-Disposition": f'attachment; filename="{filename}"'}
         )
 

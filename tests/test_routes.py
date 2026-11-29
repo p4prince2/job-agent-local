@@ -1577,6 +1577,92 @@ Architecture diagram with SQLite and local LLM icons.
         self.assertEqual(resp.status_code, 303)
         self.assertEqual(resp.headers.get("location"), "/settings")
 
+    def test_work_export_ics_format(self):
+        import uuid
+        from db.session import SessionLocal
+        from db.models import WorkItem
+
+        uid = uuid.uuid4().hex[:6]
+        db = SessionLocal()
+        item = WorkItem(title=f"GATE Study Block {uid}", project_tag="gate_prep", status="todo", due_date="2026-12-05")
+        db.add(item)
+        db.commit()
+        db.close()
+
+        resp = self.client.get("/work/export?format=ics")
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("text/calendar", resp.headers["content-type"])
+        self.assertIn("BEGIN:VCALENDAR", resp.text)
+        self.assertIn("VERSION:2.0", resp.text)
+        self.assertIn("BEGIN:VEVENT", resp.text)
+        self.assertIn(f"SUMMARY:[GATE_PREP] GATE Study Block {uid}", resp.text)
+        self.assertIn("DTSTART;VALUE=DATE:20261205", resp.text)
+        self.assertIn("END:VCALENDAR", resp.text)
+
+    def test_tasks_export_single_json(self):
+        import json, uuid
+        from db.session import SessionLocal
+        from db.models import Task, AgentRun
+
+        uid = uuid.uuid4().hex[:6]
+        db = SessionLocal()
+        task = Task(raw_input=f"Research Local LLM {uid}", status="completed", executive_summary="Summary text")
+        db.add(task)
+        db.commit()
+        db.refresh(task)
+
+        run = AgentRun(task_id=task.id, agent_name="ContentAgent", input="Write drafts", status="success", output="Generated 3 drafts")
+        db.add(run)
+        db.commit()
+        task_id = task.id
+        db.close()
+
+        resp = self.client.get(f"/tasks/export/{task_id}?format=json")
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("application/json", resp.headers["content-type"])
+        data = json.loads(resp.text)
+        self.assertEqual(data["id"], task_id)
+        self.assertEqual(data["raw_input"], f"Research Local LLM {uid}")
+        self.assertEqual(len(data["agent_runs"]), 1)
+        self.assertEqual(data["agent_runs"][0]["agent_name"], "ContentAgent")
+        self.assertEqual(data["agent_runs"][0]["output"], "Generated 3 drafts")
+
+    def test_drafts_export_single_formats(self):
+        import json, uuid
+        from db.session import SessionLocal
+        from db.models import Draft
+
+        uid = uuid.uuid4().hex[:6]
+        db = SessionLocal()
+        draft = Draft(platform="linkedin", type="analysis", status="draft", content=f"Deep dive into multi-agent systems {uid}")
+        db.add(draft)
+        db.commit()
+        db.refresh(draft)
+        draft_id = draft.id
+        db.close()
+
+        # 1. Markdown
+        resp_md = self.client.get(f"/drafts/export/{draft_id}?format=md")
+        self.assertEqual(resp_md.status_code, 200)
+        self.assertIn("text/markdown", resp_md.headers["content-type"])
+        self.assertIn(f"Deep dive into multi-agent systems {uid}", resp_md.text)
+
+        # 2. Text
+        resp_txt = self.client.get(f"/drafts/export/{draft_id}?format=txt")
+        self.assertEqual(resp_txt.status_code, 200)
+        self.assertIn("text/plain", resp_txt.headers["content-type"])
+        self.assertEqual(resp_txt.text, f"Deep dive into multi-agent systems {uid}")
+
+        # 3. JSON
+        resp_json = self.client.get(f"/drafts/export/{draft_id}?format=json")
+        self.assertEqual(resp_json.status_code, 200)
+        self.assertIn("application/json", resp_json.headers["content-type"])
+        data = json.loads(resp_json.text)
+        self.assertEqual(data["id"], draft_id)
+        self.assertEqual(data["platform"], "linkedin")
+        self.assertIn("metrics", data)
+        self.assertEqual(data["content"], f"Deep dive into multi-agent systems {uid}")
+
 
 if __name__ == "__main__":
     unittest.main()
