@@ -1461,6 +1461,15 @@ def delete_github_review_endpoint(request: Request, review_id: int, db: Session 
     return RedirectResponse(url="/github", status_code=303)
 
 
+@app.post("/github/clear")
+def clear_github_reviews_endpoint(db: Session = Depends(get_db)):
+    """Purges all saved GitHub repository audit reviews."""
+    count = db.query(GitHubReview).delete()
+    db.commit()
+    logger.info(f"Cleared {count} GitHub repository audit reviews")
+    return RedirectResponse(url="/github", status_code=303)
+
+
 # ----------------------------------------------------------------------
 # 6. Approval Queue & Safety Center
 # ----------------------------------------------------------------------

@@ -1699,6 +1699,26 @@ Architecture diagram with SQLite and local LLM icons.
         self.assertIn("tasks", data["counts"])
         self.assertIn("timestamp", data)
 
+    def test_github_clear_endpoint(self):
+        import uuid
+        from db.session import SessionLocal
+        from db.models import GitHubReview
+
+        uid = uuid.uuid4().hex[:6]
+        db = SessionLocal()
+        rev = GitHubReview(repo=f"test/clear-repo-{uid}", summary_json="{}", human_summary="Audit to clear")
+        db.add(rev)
+        db.commit()
+        db.close()
+
+        resp = self.client.post("/github/clear", follow_redirects=False)
+        self.assertEqual(resp.status_code, 303)
+        self.assertEqual(resp.headers.get("location"), "/github")
+
+        db = SessionLocal()
+        self.assertEqual(db.query(GitHubReview).count(), 0)
+        db.close()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -46,6 +46,13 @@
         <a href="/github/export-all?format=json{% if search_query %}&q={{ search_query }}{% endif %}" class="btn btn-secondary" style="font-size: 0.8rem; height: 32px; text-decoration: none; display: flex; align-items: center; padding: 0 0.6rem;" title="Export all repository audits as JSON payload">
           📦 Export JSON
         </a>
+        {% if reviews|length > 0 %}
+        <form action="/github/clear" method="POST" style="margin: 0;" onsubmit="return confirm('Clear all saved repository audit reports?');">
+          <button type="submit" class="btn btn-secondary" style="font-size: 0.8rem; height: 32px; color: #DC2626; padding: 0 0.6rem;" title="Purge all saved repository audits">
+            🧹 Clear Audits
+          </button>
+        </form>
+        {% endif %}
         <div style="font-size: 0.8rem; color: var(--text-muted); margin-left: 0.25rem;">
           Total: <strong>{{ reviews|length }}</strong>
         </div>
