@@ -1719,6 +1719,28 @@ Architecture diagram with SQLite and local LLM icons.
         self.assertEqual(db.query(GitHubReview).count(), 0)
         db.close()
 
+    def test_work_reminders_clear_fired_endpoint(self):
+        from db.session import SessionLocal
+        from db.models import Reminder
+
+        db = SessionLocal()
+        r_fired = Reminder(remind_at="2020-01-01 10:00", fired=True)
+        r_pending = Reminder(remind_at="2099-01-01 10:00", fired=False)
+        db.add_all([r_fired, r_pending])
+        db.commit()
+        fired_id = r_fired.id
+        pending_id = r_pending.id
+        db.close()
+
+        resp = self.client.post("/work/reminders/clear-fired", follow_redirects=False)
+        self.assertEqual(resp.status_code, 303)
+        self.assertEqual(resp.headers.get("location"), "/work")
+
+        db = SessionLocal()
+        self.assertIsNone(db.query(Reminder).filter(Reminder.id == fired_id).first())
+        self.assertIsNotNone(db.query(Reminder).filter(Reminder.id == pending_id).first())
+        db.close()
+
 
 if __name__ == "__main__":
     unittest.main()

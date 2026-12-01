@@ -1219,6 +1219,15 @@ def delete_reminder_endpoint(request: Request, reminder_id: int, db: Session = D
     return RedirectResponse(url="/work", status_code=303)
 
 
+@app.post("/work/reminders/clear-fired")
+def clear_fired_reminders_endpoint(db: Session = Depends(get_db)):
+    """Purges all fired (completed) in-app reminders while preserving pending ones."""
+    count = db.query(Reminder).filter(Reminder.fired == True).delete()
+    db.commit()
+    logger.info(f"Cleared {count} fired in-app reminders")
+    return RedirectResponse(url="/work", status_code=303)
+
+
 @app.post("/work/reminders/snooze/{reminder_id}")
 def snooze_reminder_endpoint(
     request: Request,

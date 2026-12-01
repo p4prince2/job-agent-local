@@ -269,7 +269,16 @@
 
   <div>
     <div class="card">
-      <h2>⏰ In-App Reminders</h2>
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+        <h2 style="margin: 0;">⏰ In-App Reminders</h2>
+        {% if reminders|length > 0 %}
+        <form action="/work/reminders/clear-fired" method="POST" style="margin: 0;">
+          <button type="submit" class="btn btn-secondary" style="font-size: 0.75rem; padding: 0.25rem 0.55rem; color: #DC2626;" title="Remove all fired reminders">
+            🧹 Clear Fired
+          </button>
+        </form>
+        {% endif %}
+      </div>
       <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 1rem;">
         Notice: Per SPEC.md §9, Phase 1 MVP reminders are in-app only and surface when you open this dashboard. OS toast alerts are Phase 2.
       </p>
