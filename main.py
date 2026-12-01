@@ -428,6 +428,18 @@ def delete_task_endpoint(request: Request, task_id: int, db: Session = Depends(g
     return RedirectResponse(url="/tasks", status_code=303)
 
 
+@app.post("/tasks/clear-completed")
+def clear_completed_tasks_endpoint(db: Session = Depends(get_db)):
+    """Purges all completed and failed tasks from history while preserving running tasks."""
+    finished_tasks = db.query(Task).filter(Task.status.in_(["completed", "failed"])).all()
+    count = len(finished_tasks)
+    for t in finished_tasks:
+        db.delete(t)
+    db.commit()
+    logger.info(f"Cleared {count} completed/failed tasks from history")
+    return RedirectResponse(url="/tasks", status_code=303)
+
+
 # ----------------------------------------------------------------------
 # 3. Content Drafts (CRUD)
 # ----------------------------------------------------------------------
@@ -1928,6 +1940,25 @@ def run_system_self_test(request: Request, db: Session = Depends(get_db)):
         </table>
     </div>
     """)
+
+
+@app.get("/api/health")
+def api_health_endpoint(db: Session = Depends(get_db)):
+    """Lightweight JSON health check and telemetry endpoint."""
+    from fastapi.responses import JSONResponse
+    return JSONResponse({
+        "status": "ok",
+        "llm_provider": default_provider.__class__.__name__,
+        "llm_model": getattr(default_provider, "model", "unknown"),
+        "counts": {
+            "tasks": db.query(Task).count(),
+            "drafts": db.query(Draft).count(),
+            "work_items": db.query(WorkItem).count(),
+            "approvals_pending": db.query(Approval).filter(Approval.status == "pending").count(),
+            "logs": db.query(Log).count(),
+        },
+        "timestamp": datetime.now(timezone.utc).isoformat()
+    })
 
 
 if __name__ == "__main__":

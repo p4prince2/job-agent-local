@@ -19,6 +19,11 @@
       <a href="/tasks/export-all?status={{ selected_status }}{% if search_query %}&q={{ search_query }}{% endif %}&format=json" class="btn btn-secondary" style="font-size: 0.8rem; text-decoration: none;" title="Download full task history as JSON payload">
         📦 Export JSON
       </a>
+      <form action="/tasks/clear-completed" method="POST" style="margin: 0;" onsubmit="return confirm('Clear all completed and failed tasks from history?');">
+        <button type="submit" class="btn btn-secondary" style="font-size: 0.8rem; color: #DC2626;" title="Purge completed and failed tasks">
+          🧹 Clear Done
+        </button>
+      </form>
       <div style="display: flex; gap: 0.35rem; flex-wrap: wrap;">
         <a href="/tasks?status=all{% if search_query %}&q={{ search_query }}{% endif %}" class="btn btn-secondary" style="font-size: 0.8rem; {% if selected_status == 'all' %}background: var(--primary); color: white; border-color: var(--primary);{% endif %}">All</a>
         <a href="/tasks?status=completed{% if search_query %}&q={{ search_query }}{% endif %}" class="btn btn-secondary" style="font-size: 0.8rem; {% if selected_status == 'completed' %}background: var(--primary); color: white; border-color: var(--primary);{% endif %}">Completed</a>

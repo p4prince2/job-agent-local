@@ -1663,6 +1663,42 @@ Architecture diagram with SQLite and local LLM icons.
         self.assertIn("metrics", data)
         self.assertEqual(data["content"], f"Deep dive into multi-agent systems {uid}")
 
+    def test_tasks_clear_completed_endpoint(self):
+        import uuid
+        from db.session import SessionLocal
+        from db.models import Task
+
+        uid = uuid.uuid4().hex[:6]
+        db = SessionLocal()
+        t_done = Task(raw_input=f"Done Task {uid}", status="completed")
+        t_fail = Task(raw_input=f"Failed Task {uid}", status="failed")
+        t_run = Task(raw_input=f"Running Task {uid}", status="running")
+        db.add_all([t_done, t_fail, t_run])
+        db.commit()
+        db.close()
+
+        resp = self.client.post("/tasks/clear-completed", follow_redirects=False)
+        self.assertEqual(resp.status_code, 303)
+        self.assertEqual(resp.headers.get("location"), "/tasks")
+
+        db = SessionLocal()
+        self.assertIsNone(db.query(Task).filter(Task.raw_input == f"Done Task {uid}").first())
+        self.assertIsNone(db.query(Task).filter(Task.raw_input == f"Failed Task {uid}").first())
+        self.assertIsNotNone(db.query(Task).filter(Task.raw_input == f"Running Task {uid}").first())
+        db.close()
+
+    def test_api_health_endpoint(self):
+        import json
+        resp = self.client.get("/api/health")
+        self.assertEqual(resp.status_code, 200)
+        data = json.loads(resp.text)
+        self.assertEqual(data["status"], "ok")
+        self.assertIn("llm_provider", data)
+        self.assertIn("llm_model", data)
+        self.assertIn("counts", data)
+        self.assertIn("tasks", data["counts"])
+        self.assertIn("timestamp", data)
+
 
 if __name__ == "__main__":
     unittest.main()
