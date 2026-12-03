@@ -117,7 +117,22 @@
   </main>
 
   <footer style="text-align: center; padding: 1.5rem; color: var(--text-muted); font-size: 0.85rem; border-top: 1px solid var(--border);">
-    Prince AI Team &bull; Local Multi-Agent Architecture (SPEC.md v2) &bull; Free & Open Source
+    Prince AI Team &bull; Local Multi-Agent Architecture (SPEC.md v2) &bull; Free & Open Source &bull; Press <kbd style="background: var(--surface-alt); border: 1px solid var(--border); border-radius: 3px; padding: 0.05rem 0.3rem; font-size: 0.75rem;">/</kbd> to search
   </footer>
+  <script>
+    document.addEventListener('keydown', function(e) {
+      const tag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
+      if (e.key === '/' && tag !== 'input' && tag !== 'textarea' && tag !== 'select') {
+        const searchInput = document.querySelector('input[name="q"]');
+        if (searchInput) {
+          e.preventDefault();
+          searchInput.focus();
+          searchInput.select();
+        }
+      } else if (e.key === 'Escape' && (tag === 'input' || tag === 'textarea')) {
+        document.activeElement.blur();
+      }
+    });
+  </script>
 </body>
 </html>
