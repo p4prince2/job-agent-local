@@ -1228,6 +1228,21 @@ def clear_fired_reminders_endpoint(db: Session = Depends(get_db)):
     return RedirectResponse(url="/work", status_code=303)
 
 
+@app.post("/work/reminders/snooze-all")
+def snooze_all_reminders_endpoint(
+    minutes: int = Form(60),
+    db: Session = Depends(get_db)
+):
+    """Snoozes all pending in-app reminders forward by N minutes."""
+    pending = db.query(Reminder).filter(Reminder.fired == False).all()
+    new_time = (datetime.now(timezone.utc) + timedelta(minutes=minutes)).strftime("%Y-%m-%d %H:%M")
+    for rem in pending:
+        rem.remind_at = new_time
+    db.commit()
+    logger.info(f"Snoozed {len(pending)} pending reminders to {new_time} (+{minutes}m)")
+    return RedirectResponse(url="/work", status_code=303)
+
+
 @app.post("/work/reminders/snooze/{reminder_id}")
 def snooze_reminder_endpoint(
     request: Request,

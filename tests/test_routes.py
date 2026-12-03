@@ -1741,6 +1741,29 @@ Architecture diagram with SQLite and local LLM icons.
         self.assertIsNotNone(db.query(Reminder).filter(Reminder.id == pending_id).first())
         db.close()
 
+    def test_work_reminders_snooze_all_endpoint(self):
+        from db.session import SessionLocal
+        from db.models import Reminder
+
+        db = SessionLocal()
+        r1 = Reminder(remind_at="2020-01-01 10:00", fired=False)
+        r2 = Reminder(remind_at="2020-01-01 11:00", fired=True)
+        db.add_all([r1, r2])
+        db.commit()
+        r1_id, r2_id = r1.id, r2.id
+        db.close()
+
+        resp = self.client.post("/work/reminders/snooze-all", data={"minutes": 60}, follow_redirects=False)
+        self.assertEqual(resp.status_code, 303)
+        self.assertEqual(resp.headers.get("location"), "/work")
+
+        db = SessionLocal()
+        res1 = db.query(Reminder).filter(Reminder.id == r1_id).first()
+        res2 = db.query(Reminder).filter(Reminder.id == r2_id).first()
+        self.assertNotEqual(res1.remind_at, "2020-01-01 10:00")
+        self.assertEqual(res2.remind_at, "2020-01-01 11:00")
+        db.close()
+
 
 if __name__ == "__main__":
     unittest.main()
