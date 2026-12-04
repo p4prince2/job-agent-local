@@ -1754,6 +1754,23 @@ def clear_logs_endpoint(db: Session = Depends(get_db)):
     return RedirectResponse(url="/logs", status_code=303)
 
 
+@app.post("/logs/trim")
+def trim_logs_endpoint(
+    keep: int = Form(100),
+    db: Session = Depends(get_db)
+):
+    """Keeps the latest N log entries and deletes older ones to keep SQLite lean."""
+    keep_count = max(1, keep)
+    latest_ids = [row[0] for row in db.query(Log.id).order_by(Log.created_at.desc(), Log.id.desc()).limit(keep_count).all()]
+    if latest_ids:
+        deleted = db.query(Log).filter(~Log.id.in_(latest_ids)).delete(synchronize_session=False)
+    else:
+        deleted = 0
+    db.commit()
+    logger.info(f"Trimmed {deleted} older log entries (kept latest {len(latest_ids)})")
+    return RedirectResponse(url="/logs", status_code=303)
+
+
 # ----------------------------------------------------------------------
 # 8. System Settings & Runtime Model Diagnostics
 # ----------------------------------------------------------------------

@@ -1764,6 +1764,26 @@ Architecture diagram with SQLite and local LLM icons.
         self.assertEqual(res2.remind_at, "2020-01-01 11:00")
         db.close()
 
+    def test_logs_trim_endpoint(self):
+        from db.session import SessionLocal
+        from db.models import Log
+
+        db = SessionLocal()
+        db.query(Log).delete()
+        for i in range(5):
+            db.add(Log(agent_name="TestTrim", level="INFO", message=f"Log entry {i}"))
+        db.commit()
+        db.close()
+
+        resp = self.client.post("/logs/trim", data={"keep": 2}, follow_redirects=False)
+        self.assertEqual(resp.status_code, 303)
+        self.assertEqual(resp.headers.get("location"), "/logs")
+
+        db = SessionLocal()
+        remaining = db.query(Log).filter(Log.agent_name == "TestTrim").all()
+        self.assertEqual(len(remaining), 2)
+        db.close()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -37,6 +37,12 @@
       <a href="/logs/export?agent={{ selected_agent }}&level={{ selected_level }}{% if search_query %}&q={{ search_query }}{% endif %}&format=json" class="btn btn-secondary" style="font-size: 0.75rem; padding: 0.2rem 0.6rem; text-decoration: none;" title="Download logs as JSON payload">
         📦 Export .json
       </a>
+      <form action="/logs/trim" method="POST" style="margin: 0;">
+        <input type="hidden" name="keep" value="100">
+        <button type="submit" class="btn btn-secondary" style="font-size: 0.75rem; padding: 0.2rem 0.5rem;" title="Keep only the latest 100 log entries">
+          ✂️ Keep Latest 100
+        </button>
+      </form>
       <form action="/logs/clear" method="POST" style="margin: 0;" onsubmit="return confirm('Clear all activity logs?');">
         <button type="submit" class="btn btn-secondary" style="font-size: 0.75rem; padding: 0.2rem 0.5rem; color: #DC2626;" title="Wipe log database records">
           🧹 Clear Logs
