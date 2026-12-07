@@ -1784,6 +1784,39 @@ Architecture diagram with SQLite and local LLM icons.
         self.assertEqual(len(remaining), 2)
         db.close()
 
+    def test_github_export_single_formats(self):
+        import json, uuid
+        from db.session import SessionLocal
+        from db.models import GitHubReview
+
+        uid = uuid.uuid4().hex[:6]
+        db = SessionLocal()
+        rev = GitHubReview(
+            repo=f"p4prince2/test-{uid}",
+            summary_json='{"files_count": 12}',
+            human_summary=f"Solid architecture {uid}"
+        )
+        db.add(rev)
+        db.commit()
+        db.refresh(rev)
+        rev_id = rev.id
+        db.close()
+
+        # 1. Markdown
+        resp_md = self.client.get(f"/github/export/{rev_id}?format=md")
+        self.assertEqual(resp_md.status_code, 200)
+        self.assertIn("text/markdown", resp_md.headers["content-type"])
+        self.assertIn(f"Solid architecture {uid}", resp_md.text)
+
+        # 2. JSON
+        resp_json = self.client.get(f"/github/export/{rev_id}?format=json")
+        self.assertEqual(resp_json.status_code, 200)
+        self.assertIn("application/json", resp_json.headers["content-type"])
+        data = json.loads(resp_json.text)
+        self.assertEqual(data["id"], rev_id)
+        self.assertEqual(data["repo"], f"p4prince2/test-{uid}")
+        self.assertEqual(data["summary_telemetry"]["files_count"], 12)
+
 
 if __name__ == "__main__":
     unittest.main()

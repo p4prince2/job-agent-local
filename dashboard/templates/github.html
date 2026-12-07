@@ -75,8 +75,11 @@
               ✍️ Repurpose into Drafts
             </button>
           </form>
-          <a href="/github/export/{{ r.id }}" class="btn btn-secondary" style="font-size: 0.75rem; padding: 0.25rem 0.6rem; text-decoration: none;">
-            📥 Export .md
+          <a href="/github/export/{{ r.id }}?format=md" class="btn btn-secondary" style="font-size: 0.75rem; padding: 0.25rem 0.6rem; text-decoration: none;" title="Download audit as Markdown">
+            📥 .md
+          </a>
+          <a href="/github/export/{{ r.id }}?format=json" class="btn btn-secondary" style="font-size: 0.75rem; padding: 0.25rem 0.6rem; text-decoration: none;" title="Download audit as JSON with telemetry">
+            📦 .json
           </a>
           <form action="/github/delete/{{ r.id }}" method="POST"
                 hx-post="/github/delete/{{ r.id }}"

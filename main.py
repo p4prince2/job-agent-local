@@ -1394,10 +1394,30 @@ def repurpose_github_review_endpoint(review_id: int, db: Session = Depends(get_d
 
 
 @app.get("/github/export/{review_id}")
-def export_github_review_endpoint(review_id: int, db: Session = Depends(get_db)):
+def export_github_review_endpoint(
+    review_id: int,
+    format: Optional[str] = "md",
+    db: Session = Depends(get_db)
+):
     rev = db.query(GitHubReview).filter(GitHubReview.id == review_id).first()
     if not rev:
         raise HTTPException(status_code=404, detail="Review not found")
+
+    if format and format.lower() == "json":
+        data = {
+            "id": rev.id,
+            "repo": rev.repo,
+            "summary_telemetry": rev.get_summary_dict(),
+            "human_summary": rev.human_summary,
+            "created_at": rev.created_at.isoformat()
+        }
+        filename = f"github_review_{rev.id}.json"
+        return Response(
+            content=json.dumps(data, indent=2),
+            media_type="application/json; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'}
+        )
+
     filename = f"github_review_{rev.id}.md"
     body = f"# GitHub Audit Review #{rev.id}: {rev.repo}\n\n"
     body += f"- **Date:** {rev.created_at.strftime('%Y-%m-%d %H:%M:%S UTC')}\n\n"
