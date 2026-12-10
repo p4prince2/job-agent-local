@@ -1243,6 +1243,57 @@ def snooze_all_reminders_endpoint(
     return RedirectResponse(url="/work", status_code=303)
 
 
+@app.get("/work/reminders/export")
+def export_reminders_endpoint(
+    format: Optional[str] = "json",
+    db: Session = Depends(get_db)
+):
+    """Exports all in-app reminders as JSON or iCalendar (.ics)."""
+    reminders = db.query(Reminder).order_by(Reminder.remind_at.asc()).all()
+
+    if format and format.lower() == "ics":
+        lines = [
+            "BEGIN:VCALENDAR",
+            "VERSION:2.0",
+            "PRODID:-//Prince AI Team//In-App Reminders//EN",
+            "CALSCALE:GREGORIAN",
+            "METHOD:PUBLISH"
+        ]
+        now_stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        for rem in reminders:
+            lines.append("BEGIN:VEVENT")
+            lines.append(f"UID:reminder-{rem.id}@prince-ai-team.local")
+            lines.append(f"DTSTAMP:{now_stamp}")
+            dt_digits = "".join(c for c in (rem.remind_at or "") if c.isdigit())
+            dt_date = dt_digits[:8] if len(dt_digits) >= 8 else rem.created_at.strftime("%Y%m%d")
+            lines.append(f"DTSTART;VALUE=DATE:{dt_date}")
+            lines.append(f"DTEND;VALUE=DATE:{dt_date}")
+            title = f"Reminder #{rem.id}" + (f" (Task #{rem.work_item_id})" if rem.work_item_id else " (General Check-in)")
+            lines.append(f"SUMMARY:{title}")
+            lines.append(f"STATUS:{'COMPLETED' if rem.fired else 'CONFIRMED'}")
+            lines.append("END:VEVENT")
+        lines.append("END:VCALENDAR")
+        lines.append("")
+        return Response(
+            content="\r\n".join(lines),
+            media_type="text/calendar; charset=utf-8",
+            headers={"Content-Disposition": 'attachment; filename="reminders.ics"'}
+        )
+
+    data = [{
+        "id": rem.id,
+        "work_item_id": rem.work_item_id,
+        "remind_at": rem.remind_at,
+        "fired": rem.fired,
+        "created_at": rem.created_at.isoformat()
+    } for rem in reminders]
+    return Response(
+        content=json.dumps(data, indent=2),
+        media_type="application/json; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="reminders.json"'}
+    )
+
+
 @app.post("/work/reminders/snooze/{reminder_id}")
 def snooze_reminder_endpoint(
     request: Request,

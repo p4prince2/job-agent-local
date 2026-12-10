@@ -1817,6 +1817,33 @@ Architecture diagram with SQLite and local LLM icons.
         self.assertEqual(data["repo"], f"p4prince2/test-{uid}")
         self.assertEqual(data["summary_telemetry"]["files_count"], 12)
 
+    def test_work_reminders_export_formats(self):
+        import json
+        from db.session import SessionLocal
+        from db.models import Reminder
+
+        db = SessionLocal()
+        rem = Reminder(remind_at="2026-12-15 09:30", fired=False)
+        db.add(rem)
+        db.commit()
+        rem_id = rem.id
+        db.close()
+
+        # 1. JSON
+        resp_json = self.client.get("/work/reminders/export?format=json")
+        self.assertEqual(resp_json.status_code, 200)
+        self.assertIn("application/json", resp_json.headers["content-type"])
+        data = json.loads(resp_json.text)
+        self.assertTrue(any(r["id"] == rem_id and r["remind_at"] == "2026-12-15 09:30" for r in data))
+
+        # 2. iCalendar (.ics)
+        resp_ics = self.client.get("/work/reminders/export?format=ics")
+        self.assertEqual(resp_ics.status_code, 200)
+        self.assertIn("text/calendar", resp_ics.headers["content-type"])
+        self.assertIn("BEGIN:VCALENDAR", resp_ics.text)
+        self.assertIn(f"UID:reminder-{rem_id}@prince-ai-team.local", resp_ics.text)
+        self.assertIn("DTSTART;VALUE=DATE:20261215", resp_ics.text)
+
 
 if __name__ == "__main__":
     unittest.main()

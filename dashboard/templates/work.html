@@ -272,7 +272,13 @@
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
         <h2 style="margin: 0;">⏰ In-App Reminders</h2>
         {% if reminders|length > 0 %}
-        <div style="display: flex; gap: 0.35rem; align-items: center;">
+        <div style="display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap;">
+          <a href="/work/reminders/export?format=ics" class="btn btn-secondary" style="font-size: 0.75rem; padding: 0.25rem 0.5rem; text-decoration: none;" title="Export reminders as iCalendar (.ics)">
+            📅 .ics
+          </a>
+          <a href="/work/reminders/export?format=json" class="btn btn-secondary" style="font-size: 0.75rem; padding: 0.25rem 0.5rem; text-decoration: none;" title="Export reminders as JSON">
+            📦 .json
+          </a>
           <form action="/work/reminders/snooze-all" method="POST" style="margin: 0;">
             <input type="hidden" name="minutes" value="60">
             <button type="submit" class="btn btn-secondary" style="font-size: 0.75rem; padding: 0.25rem 0.55rem;" title="Snooze all pending reminders by +1 hour">
