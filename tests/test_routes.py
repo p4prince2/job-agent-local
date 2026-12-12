@@ -1844,6 +1844,18 @@ Architecture diagram with SQLite and local LLM icons.
         self.assertIn(f"UID:reminder-{rem_id}@prince-ai-team.local", resp_ics.text)
         self.assertIn("DTSTART;VALUE=DATE:20261215", resp_ics.text)
 
+    def test_settings_export_config_endpoint(self):
+        import json
+        resp = self.client.get("/settings/export-config")
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("application/json", resp.headers["content-type"])
+        data = json.loads(resp.text)
+        self.assertIn("llm_provider", data)
+        self.assertIn("llm_model", data)
+        self.assertIn("tech_niches", data)
+        self.assertIn("counts", data)
+        self.assertIn("exported_at", data)
+
 
 if __name__ == "__main__":
     unittest.main()

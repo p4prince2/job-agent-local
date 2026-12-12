@@ -1934,6 +1934,32 @@ def vacuum_database_endpoint(db: Session = Depends(get_db)):
     return RedirectResponse(url="/settings", status_code=303)
 
 
+@app.get("/settings/export-config")
+def export_settings_config_endpoint(db: Session = Depends(get_db)):
+    """Exports sanitized runtime configuration and database counts as JSON."""
+    payload = {
+        "llm_provider": default_provider.__class__.__name__,
+        "llm_model": getattr(default_provider, "model", "unknown"),
+        "log_level": LOG_LEVEL,
+        "tech_niches": TECH_NICHES,
+        "project_tags": PROJECT_TAGS,
+        "counts": {
+            "tasks": db.query(Task).count(),
+            "drafts": db.query(Draft).count(),
+            "work_items": db.query(WorkItem).count(),
+            "approvals": db.query(Approval).count(),
+            "github_reviews": db.query(GitHubReview).count(),
+            "logs": db.query(Log).count(),
+        },
+        "exported_at": datetime.now(timezone.utc).isoformat()
+    }
+    return Response(
+        content=json.dumps(payload, indent=2),
+        media_type="application/json; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="prince_ai_team_config.json"'}
+    )
+
+
 @app.post("/settings/self-test", response_class=HTMLResponse)
 def run_system_self_test(request: Request, db: Session = Depends(get_db)):
     """Executes non-destructive diagnostics across SQLite, LLM provider, log files, and safety gate."""
