@@ -1856,6 +1856,28 @@ Architecture diagram with SQLite and local LLM icons.
         self.assertIn("counts", data)
         self.assertIn("exported_at", data)
 
+    def test_work_standup_endpoint(self):
+        import uuid
+        from datetime import datetime, timezone
+        from db.session import SessionLocal
+        from db.models import WorkItem
+
+        uid = uuid.uuid4().hex[:6]
+        today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        db = SessionLocal()
+        w_done = WorkItem(title=f"Done Standup {uid}", project_tag="ai_ml", status="done")
+        w_today = WorkItem(title=f"Today Standup {uid}", project_tag="gate_prep", status="todo", due_date=today_str)
+        db.add_all([w_done, w_today])
+        db.commit()
+        db.close()
+
+        resp = self.client.get("/work/standup")
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("text/markdown", resp.headers["content-type"])
+        self.assertIn("Daily Standup Summary", resp.text)
+        self.assertIn(f"Done Standup {uid}", resp.text)
+        self.assertIn(f"Today Standup {uid}", resp.text)
+
 
 if __name__ == "__main__":
     unittest.main()

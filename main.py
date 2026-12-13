@@ -912,6 +912,40 @@ def clear_completed_work_items(db: Session = Depends(get_db)):
     return RedirectResponse(url="/work", status_code=303)
 
 
+@app.get("/work/standup")
+def work_standup_endpoint(db: Session = Depends(get_db)):
+    """Generates a Markdown daily standup summary of completed, due-today, and overdue tasks."""
+    today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    done_items = db.query(WorkItem).filter(WorkItem.status == "done").order_by(WorkItem.completed_at.desc()).limit(20).all()
+    today_items = db.query(WorkItem).filter(WorkItem.status != "done", WorkItem.due_date == today_str).all()
+    overdue_items = db.query(WorkItem).filter(WorkItem.status != "done", WorkItem.due_date != None, WorkItem.due_date < today_str).all()
+
+    body = f"# Daily Standup Summary ({today_str})\n\n"
+    body += f"## ✅ Recently Completed ({len(done_items)})\n"
+    for it in done_items:
+        body += f"- [x] **{it.title}** `[{it.project_tag.upper()}]`\n"
+    if not done_items:
+        body += "- (None)\n"
+
+    body += f"\n## 🚨 Due Today ({len(today_items)})\n"
+    for it in today_items:
+        body += f"- [ ] **{it.title}** `[{it.project_tag.upper()}]` `[{it.priority.upper()}]`\n"
+    if not today_items:
+        body += "- (None)\n"
+
+    body += f"\n## ⚠️ Overdue ({len(overdue_items)})\n"
+    for it in overdue_items:
+        body += f"- [ ] **{it.title}** `[{it.project_tag.upper()}]` `(Due: {it.due_date})`\n"
+    if not overdue_items:
+        body += "- (None)\n"
+
+    return Response(
+        content=body,
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="standup_{today_str}.md"'}
+    )
+
+
 @app.post("/work/snooze-all-overdue")
 def snooze_all_overdue_work_items_endpoint(
     days: int = Form(1),
