@@ -1878,6 +1878,15 @@ Architecture diagram with SQLite and local LLM icons.
         self.assertIn(f"Done Standup {uid}", resp.text)
         self.assertIn(f"Today Standup {uid}", resp.text)
 
+        import json
+        resp_json = self.client.get("/work/standup?format=json")
+        self.assertEqual(resp_json.status_code, 200)
+        self.assertIn("application/json", resp_json.headers["content-type"])
+        data = json.loads(resp_json.text)
+        self.assertEqual(data["date"], today_str)
+        self.assertTrue(any(it["title"] == f"Done Standup {uid}" for it in data["completed"]))
+        self.assertTrue(any(it["title"] == f"Today Standup {uid}" for it in data["due_today"]))
+
 
 if __name__ == "__main__":
     unittest.main()

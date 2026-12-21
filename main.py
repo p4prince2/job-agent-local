@@ -913,12 +913,28 @@ def clear_completed_work_items(db: Session = Depends(get_db)):
 
 
 @app.get("/work/standup")
-def work_standup_endpoint(db: Session = Depends(get_db)):
-    """Generates a Markdown daily standup summary of completed, due-today, and overdue tasks."""
+def work_standup_endpoint(
+    format: Optional[str] = "md",
+    db: Session = Depends(get_db)
+):
+    """Generates a Markdown or JSON daily standup summary of completed, due-today, and overdue tasks."""
     today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     done_items = db.query(WorkItem).filter(WorkItem.status == "done").order_by(WorkItem.completed_at.desc()).limit(20).all()
     today_items = db.query(WorkItem).filter(WorkItem.status != "done", WorkItem.due_date == today_str).all()
     overdue_items = db.query(WorkItem).filter(WorkItem.status != "done", WorkItem.due_date != None, WorkItem.due_date < today_str).all()
+
+    if format and format.lower() == "json":
+        payload = {
+            "date": today_str,
+            "completed": [{"id": it.id, "title": it.title, "project_tag": it.project_tag} for it in done_items],
+            "due_today": [{"id": it.id, "title": it.title, "project_tag": it.project_tag, "priority": it.priority} for it in today_items],
+            "overdue": [{"id": it.id, "title": it.title, "project_tag": it.project_tag, "due_date": it.due_date} for it in overdue_items],
+        }
+        return Response(
+            content=json.dumps(payload, indent=2),
+            media_type="application/json; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="standup_{today_str}.json"'}
+        )
 
     body = f"# Daily Standup Summary ({today_str})\n\n"
     body += f"## ✅ Recently Completed ({len(done_items)})\n"
