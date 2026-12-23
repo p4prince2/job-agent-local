@@ -485,6 +485,18 @@ def clear_rejected_drafts_endpoint(db: Session = Depends(get_db)):
     return RedirectResponse(url="/drafts", status_code=303)
 
 
+@app.post("/drafts/clear-posted")
+def clear_posted_drafts_endpoint(db: Session = Depends(get_db)):
+    """Purges all manually posted drafts from the active drafts queue."""
+    posted = db.query(Draft).filter(Draft.status == "posted_manually").all()
+    count = len(posted)
+    for d in posted:
+        db.delete(d)
+    db.commit()
+    logger.info(f"Cleared {count} posted drafts")
+    return RedirectResponse(url="/drafts", status_code=303)
+
+
 @app.get("/drafts/export-all")
 def export_all_drafts_endpoint(
     platform: Optional[str] = None,

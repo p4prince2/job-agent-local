@@ -56,6 +56,11 @@
         </button>
       </form>
       {% endif %}
+      <form action="/drafts/clear-posted" method="POST" style="margin: 0; display: inline;" onsubmit="return confirm('Remove all manually posted drafts from the queue?');">
+        <button type="submit" class="btn btn-secondary" style="font-size: 0.75rem; padding: 0.2rem 0.5rem; color: var(--text-muted);" title="Purge already-posted drafts">
+          🧹 Clear Posted
+        </button>
+      </form>
     </div>
   </div>
 

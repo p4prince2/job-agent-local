@@ -1887,6 +1887,28 @@ Architecture diagram with SQLite and local LLM icons.
         self.assertTrue(any(it["title"] == f"Done Standup {uid}" for it in data["completed"]))
         self.assertTrue(any(it["title"] == f"Today Standup {uid}" for it in data["due_today"]))
 
+    def test_drafts_clear_posted_endpoint(self):
+        import uuid
+        from db.session import SessionLocal
+        from db.models import Draft
+
+        uid = uuid.uuid4().hex[:6]
+        db = SessionLocal()
+        d_posted = Draft(platform="linkedin", type="post", status="posted_manually", content=f"Posted {uid}")
+        d_draft = Draft(platform="linkedin", type="post", status="draft", content=f"Active {uid}")
+        db.add_all([d_posted, d_draft])
+        db.commit()
+        db.close()
+
+        resp = self.client.post("/drafts/clear-posted", follow_redirects=False)
+        self.assertEqual(resp.status_code, 303)
+        self.assertEqual(resp.headers.get("location"), "/drafts")
+
+        db = SessionLocal()
+        self.assertIsNone(db.query(Draft).filter(Draft.content == f"Posted {uid}").first())
+        self.assertIsNotNone(db.query(Draft).filter(Draft.content == f"Active {uid}").first())
+        db.close()
+
 
 if __name__ == "__main__":
     unittest.main()
