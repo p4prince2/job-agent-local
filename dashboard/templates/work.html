@@ -63,16 +63,16 @@
             <a href="/work?tag=content{% if selected_status != 'all' %}&status={{ selected_status }}{% endif %}{% if search_query %}&q={{ search_query }}{% endif %}" class="btn btn-secondary" style="font-size: 0.75rem; padding: 0.25rem 0.55rem; {% if selected_tag == 'content' %}background: var(--primary); color: white; border-color: var(--primary);{% endif %}">Content</a>
           </div>
           <div style="display: flex; gap: 0.4rem; align-items: center;">
-            <a href="/work/export?tag={{ selected_tag }}&status={{ selected_status }}&priority={{ selected_priority }}&due={{ selected_due }}&format=md" class="btn btn-secondary" style="font-size: 0.75rem; padding: 0.25rem 0.6rem; text-decoration: none;" title="Download tasks as Markdown checklist">
+            <a href="/work/export?tag={{ selected_tag }}&status={{ selected_status }}&priority={{ selected_priority }}&due={{ selected_due }}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}&format=md" class="btn btn-secondary" style="font-size: 0.75rem; padding: 0.25rem 0.6rem; text-decoration: none;" title="Download tasks as Markdown checklist">
               📥 Export .md
             </a>
-            <a href="/work/export?tag={{ selected_tag }}&status={{ selected_status }}&priority={{ selected_priority }}&due={{ selected_due }}&format=csv" class="btn btn-secondary" style="font-size: 0.75rem; padding: 0.25rem 0.6rem; text-decoration: none;" title="Download tasks as CSV spreadsheet">
+            <a href="/work/export?tag={{ selected_tag }}&status={{ selected_status }}&priority={{ selected_priority }}&due={{ selected_due }}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}&format=csv" class="btn btn-secondary" style="font-size: 0.75rem; padding: 0.25rem 0.6rem; text-decoration: none;" title="Download tasks as CSV spreadsheet">
               📊 Export .csv
             </a>
-            <a href="/work/export?tag={{ selected_tag }}&status={{ selected_status }}&priority={{ selected_priority }}&due={{ selected_due }}&format=json" class="btn btn-secondary" style="font-size: 0.75rem; padding: 0.25rem 0.6rem; text-decoration: none;" title="Download tasks as JSON payload">
+            <a href="/work/export?tag={{ selected_tag }}&status={{ selected_status }}&priority={{ selected_priority }}&due={{ selected_due }}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}&format=json" class="btn btn-secondary" style="font-size: 0.75rem; padding: 0.25rem 0.6rem; text-decoration: none;" title="Download tasks as JSON payload">
               📦 Export .json
             </a>
-            <a href="/work/export?tag={{ selected_tag }}&status={{ selected_status }}&priority={{ selected_priority }}&due={{ selected_due }}&format=ics" class="btn btn-secondary" style="font-size: 0.75rem; padding: 0.25rem 0.6rem; text-decoration: none;" title="Download tasks as iCalendar (.ics) for Google Calendar or Outlook">
+            <a href="/work/export?tag={{ selected_tag }}&status={{ selected_status }}&priority={{ selected_priority }}&due={{ selected_due }}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}&format=ics" class="btn btn-secondary" style="font-size: 0.75rem; padding: 0.25rem 0.6rem; text-decoration: none;" title="Download tasks as iCalendar (.ics) for Google Calendar or Outlook">
               📅 Export .ics
             </a>
             <a href="/work/standup" class="btn btn-secondary" style="font-size: 0.75rem; padding: 0.25rem 0.6rem; text-decoration: none;" title="Download daily standup summary as Markdown">

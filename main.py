@@ -5,6 +5,7 @@ Supports asynchronous background agent runs with HTMX live polling,
 in-process APScheduler reminders, and safety approval management.
 """
 
+import html
 import json
 from typing import Optional
 from datetime import datetime, timedelta, timezone
@@ -203,19 +204,43 @@ def system_status_endpoint(db: Session = Depends(get_db)):
     }
 
 
+def _escape_ics_text(value: str) -> str:
+    """Escapes text values per RFC 5545 §3.3.11 (backslash, semicolon, comma, newlines)."""
+    return (
+        (value or "")
+        .replace("\\", "\\\\")
+        .replace("\r\n", " ")
+        .replace("\r", " ")
+        .replace("\n", " ")
+        .replace(";", "\\;")
+        .replace(",", "\\,")
+    )
+
+
+def _ics_all_day_bounds(date_str: str) -> tuple[str, str]:
+    """Returns (DTSTART, DTEND) in YYYYMMDD where DTEND is exclusive (+1 day) per RFC 5545."""
+    start_dt = datetime.strptime(date_str, "%Y%m%d").date()
+    end_dt = start_dt + timedelta(days=1)
+    return start_dt.strftime("%Y%m%d"), end_dt.strftime("%Y%m%d")
+
+
 @app.get("/api/health-badge", response_class=HTMLResponse)
 def health_badge_endpoint():
     """HTMX partial reporting live LLM provider connectivity."""
     info = default_provider.check_status()
-    model = info.get("model") or OLLAMA_MODEL
+    model = html.escape(str(info.get("model") or OLLAMA_MODEL))
+    provider_label = html.escape(LLM_PROVIDER.title())
     if info.get("online"):
         models_count = len(info.get("available_models", []))
-        title = f"{info.get('message', 'Online')} ({models_count} local models)" if models_count else info.get("message", "Online")
+        raw_title = f"{info.get('message', 'Online')} ({models_count} local models)" if models_count else info.get("message", "Online")
+        title = html.escape(str(raw_title), quote=True)
         return HTMLResponse(
-            f'<span class="badge badge-content" hx-get="/api/health-badge" hx-trigger="every 30s" hx-swap="outerHTML" title="{title}">🟢 {LLM_PROVIDER.title()}: {model}</span>'
+            f'<span class="badge badge-content" hx-get="/api/health-badge" hx-trigger="every 30s" hx-swap="outerHTML" title="{title}">🟢 {provider_label}: {model}</span>'
         )
+    raw_title = info.get("message", "Offline")
+    title = html.escape(str(raw_title), quote=True)
     return HTMLResponse(
-        f'<span class="badge badge-automation" hx-get="/api/health-badge" hx-trigger="every 30s" hx-swap="outerHTML" title="{info.get("message", "Offline")}">🔴 {LLM_PROVIDER.title()} Offline ({model})</span>'
+        f'<span class="badge badge-automation" hx-get="/api/health-badge" hx-trigger="every 30s" hx-swap="outerHTML" title="{title}">🔴 {provider_label} Offline ({model})</span>'
     )
 
 
@@ -461,6 +486,7 @@ def drafts_page(
         query = query.filter(Draft.content.ilike(search_term))
     drafts = query.order_by(Draft.created_at.desc()).all()
     rejected_count = db.query(Draft).filter(Draft.status == "rejected").count()
+    posted_count = db.query(Draft).filter(Draft.status == "posted_manually").count()
 
     context = get_common_context(db, active_tab="drafts")
     context.update({
@@ -468,7 +494,8 @@ def drafts_page(
         "selected_platform": platform or "all",
         "selected_status": status or "all",
         "search_query": q or "",
-        "rejected_count": rejected_count
+        "rejected_count": rejected_count,
+        "posted_count": posted_count
     })
     return templates.TemplateResponse(request=request, name="drafts.html", context=context)
 
@@ -501,6 +528,7 @@ def clear_posted_drafts_endpoint(db: Session = Depends(get_db)):
 def export_all_drafts_endpoint(
     platform: Optional[str] = None,
     status: Optional[str] = None,
+    q: Optional[str] = None,
     format: Optional[str] = "md",
     db: Session = Depends(get_db)
 ):
@@ -509,6 +537,9 @@ def export_all_drafts_endpoint(
         query = query.filter(Draft.platform == platform.lower())
     if status and status != "all":
         query = query.filter(Draft.status == status.lower())
+    if q and q.strip():
+        search_term = f"%{q.strip()}%"
+        query = query.filter(Draft.content.ilike(search_term))
     drafts = query.order_by(Draft.created_at.desc()).all()
 
     if format and format.lower() == "json":
@@ -546,7 +577,10 @@ def export_all_drafts_endpoint(
     filename = f"drafts_digest_{platform or 'all'}.md"
     body = f"# Content Lab Drafts Digest\n\n"
     body += f"- Generated: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}\n"
-    body += f"- Filter: Platform={platform or 'all'}, Status={status or 'all'}\n"
+    body += f"- Filter: Platform={platform or 'all'}, Status={status or 'all'}"
+    if q and q.strip():
+        body += f", Query={q.strip()}"
+    body += "\n"
     body += f"- Total Drafts: {len(drafts)}\n\n---\n\n"
 
     for d in drafts:
@@ -800,6 +834,7 @@ def export_work_items_endpoint(
     status: Optional[str] = None,
     priority: Optional[str] = None,
     due: Optional[str] = None,
+    q: Optional[str] = None,
     format: Optional[str] = "md",
     db: Session = Depends(get_db)
 ):
@@ -810,6 +845,8 @@ def export_work_items_endpoint(
         query = query.filter(WorkItem.status == status.lower())
     if priority and priority != "all":
         query = query.filter(WorkItem.priority == priority.lower())
+    if q and q.strip():
+        query = query.filter(WorkItem.title.ilike(f"%{q.strip()}%"))
 
     today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     if due and due != "all":
@@ -870,14 +907,17 @@ def export_work_items_endpoint(
             lines.append(f"UID:work-item-{it.id}@prince-ai-team.local")
             lines.append(f"DTSTAMP:{now_stamp}")
             if it.due_date:
-                dt_clean = it.due_date.replace("-", "")
-                lines.append(f"DTSTART;VALUE=DATE:{dt_clean}")
-                lines.append(f"DTEND;VALUE=DATE:{dt_clean}")
+                dt_digits = "".join(c for c in it.due_date if c.isdigit())[:8]
+                dt_raw = dt_digits if len(dt_digits) == 8 else it.created_at.strftime("%Y%m%d")
             else:
-                created_date = it.created_at.strftime("%Y%m%d")
-                lines.append(f"DTSTART;VALUE=DATE:{created_date}")
-                lines.append(f"DTEND;VALUE=DATE:{created_date}")
-            safe_title = it.title.replace("\n", " ").replace(";", "\\;").replace(",", "\\,")
+                dt_raw = it.created_at.strftime("%Y%m%d")
+            try:
+                dt_start, dt_end = _ics_all_day_bounds(dt_raw)
+            except ValueError:
+                dt_start, dt_end = _ics_all_day_bounds(it.created_at.strftime("%Y%m%d"))
+            lines.append(f"DTSTART;VALUE=DATE:{dt_start}")
+            lines.append(f"DTEND;VALUE=DATE:{dt_end}")
+            safe_title = _escape_ics_text(it.title)
             lines.append(f"SUMMARY:[{it.project_tag.upper()}] {safe_title}")
             desc = f"Priority: {it.priority.upper()}\\nStatus: {it.status.upper()}\\nTag: {it.project_tag}"
             if it.parent_id:
@@ -1327,11 +1367,15 @@ def export_reminders_endpoint(
             lines.append(f"UID:reminder-{rem.id}@prince-ai-team.local")
             lines.append(f"DTSTAMP:{now_stamp}")
             dt_digits = "".join(c for c in (rem.remind_at or "") if c.isdigit())
-            dt_date = dt_digits[:8] if len(dt_digits) >= 8 else rem.created_at.strftime("%Y%m%d")
-            lines.append(f"DTSTART;VALUE=DATE:{dt_date}")
-            lines.append(f"DTEND;VALUE=DATE:{dt_date}")
+            dt_raw = dt_digits[:8] if len(dt_digits) >= 8 else rem.created_at.strftime("%Y%m%d")
+            try:
+                dt_start, dt_end = _ics_all_day_bounds(dt_raw)
+            except ValueError:
+                dt_start, dt_end = _ics_all_day_bounds(rem.created_at.strftime("%Y%m%d"))
+            lines.append(f"DTSTART;VALUE=DATE:{dt_start}")
+            lines.append(f"DTEND;VALUE=DATE:{dt_end}")
             title = f"Reminder #{rem.id}" + (f" (Task #{rem.work_item_id})" if rem.work_item_id else " (General Check-in)")
-            lines.append(f"SUMMARY:{title}")
+            lines.append(f"SUMMARY:{_escape_ics_text(title)}")
             lines.append(f"STATUS:{'COMPLETED' if rem.fired else 'CONFIRMED'}")
             lines.append("END:VEVENT")
         lines.append("END:VCALENDAR")

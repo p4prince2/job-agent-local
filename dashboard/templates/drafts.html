@@ -12,13 +12,13 @@
       </p>
     </div>
     <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
-      <a href="/drafts/export-all?platform={{ selected_platform }}&status={{ selected_status }}&format=md" class="btn btn-secondary" style="font-size: 0.85rem; text-decoration: none;" title="Export all matching drafts as a Markdown digest">
+      <a href="/drafts/export-all?platform={{ selected_platform }}&status={{ selected_status }}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}&format=md" class="btn btn-secondary" style="font-size: 0.85rem; text-decoration: none;" title="Export all matching drafts as a Markdown digest">
         📥 Export All .md
       </a>
-      <a href="/drafts/export-all?platform={{ selected_platform }}&status={{ selected_status }}&format=csv" class="btn btn-secondary" style="font-size: 0.85rem; text-decoration: none;" title="Export all matching drafts as CSV spreadsheet">
+      <a href="/drafts/export-all?platform={{ selected_platform }}&status={{ selected_status }}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}&format=csv" class="btn btn-secondary" style="font-size: 0.85rem; text-decoration: none;" title="Export all matching drafts as CSV spreadsheet">
         📊 Export CSV
       </a>
-      <a href="/drafts/export-all?platform={{ selected_platform }}&status={{ selected_status }}&format=json" class="btn btn-secondary" style="font-size: 0.85rem; text-decoration: none;" title="Export all matching drafts as JSON payload">
+      <a href="/drafts/export-all?platform={{ selected_platform }}&status={{ selected_status }}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}&format=json" class="btn btn-secondary" style="font-size: 0.85rem; text-decoration: none;" title="Export all matching drafts as JSON payload">
         📦 Export JSON
       </a>
       <div style="display: flex; gap: 0.35rem; flex-wrap: wrap;">
@@ -56,11 +56,13 @@
         </button>
       </form>
       {% endif %}
-      <form action="/drafts/clear-posted" method="POST" style="margin: 0; display: inline;" onsubmit="return confirm('Remove all manually posted drafts from the queue?');">
+      {% if posted_count and posted_count > 0 %}
+      <form action="/drafts/clear-posted" method="POST" style="margin: 0; display: inline;" onsubmit="return confirm('Remove all {{ posted_count }} manually posted drafts from the queue?');">
         <button type="submit" class="btn btn-secondary" style="font-size: 0.75rem; padding: 0.2rem 0.5rem; color: var(--text-muted);" title="Purge already-posted drafts">
-          🧹 Clear Posted
+          🧹 Clear Posted ({{ posted_count }})
         </button>
       </form>
+      {% endif %}
     </div>
   </div>
 

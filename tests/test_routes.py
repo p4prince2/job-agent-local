@@ -1909,6 +1909,110 @@ Architecture diagram with SQLite and local LLM icons.
         self.assertIsNotNone(db.query(Draft).filter(Draft.content == f"Active {uid}").first())
         db.close()
 
+    def test_exports_respect_search_query(self):
+        import json, uuid
+        from db.session import SessionLocal
+        from db.models import Draft, WorkItem
+
+        uid = uuid.uuid4().hex[:6]
+        db = SessionLocal()
+        d_match = Draft(platform="linkedin", type="post", status="draft", content=f"MatchNeedle {uid}")
+        d_other = Draft(platform="linkedin", type="post", status="draft", content=f"OtherDraft {uid}")
+        w_match = WorkItem(title=f"WorkNeedle {uid}", project_tag="ai_ml", status="todo")
+        w_other = WorkItem(title=f"OtherWork {uid}", project_tag="ai_ml", status="todo")
+        db.add_all([d_match, d_other, w_match, w_other])
+        db.commit()
+        ids = (d_match.id, d_other.id, w_match.id, w_other.id)
+        db.close()
+
+        try:
+            dr = self.client.get(f"/drafts/export-all?q=MatchNeedle+{uid}&format=json")
+            self.assertEqual(dr.status_code, 200)
+            d_data = json.loads(dr.text)
+            self.assertEqual(len(d_data), 1)
+            self.assertIn(f"MatchNeedle {uid}", d_data[0]["content"])
+
+            wr = self.client.get(f"/work/export?q=WorkNeedle+{uid}&format=json")
+            self.assertEqual(wr.status_code, 200)
+            w_data = json.loads(wr.text)
+            self.assertEqual(len(w_data), 1)
+            self.assertIn(f"WorkNeedle {uid}", w_data[0]["title"])
+        finally:
+            db = SessionLocal()
+            db.query(Draft).filter(Draft.id.in_(ids[:2])).delete(synchronize_session=False)
+            db.query(WorkItem).filter(WorkItem.id.in_(ids[2:])).delete(synchronize_session=False)
+            db.commit()
+            db.close()
+
+    def test_ics_rfc5545_escaping_and_exclusive_dtend(self):
+        import uuid
+        from db.session import SessionLocal
+        from db.models import WorkItem, Reminder
+
+        uid = uuid.uuid4().hex[:6]
+        special_title = f"Alpha\\Beta; Gamma, Delta {uid}"
+        db = SessionLocal()
+        item = WorkItem(title=special_title, project_tag="gate_prep", status="todo", due_date="2026-12-31")
+        rem = Reminder(remind_at="2026-12-31 09:00", fired=False)
+        db.add_all([item, rem])
+        db.commit()
+        item_id, rem_id = item.id, rem.id
+        db.close()
+
+        try:
+            w_ics = self.client.get(f"/work/export?q={uid}&format=ics")
+            self.assertEqual(w_ics.status_code, 200)
+            self.assertIn("DTSTART;VALUE=DATE:20261231", w_ics.text)
+            self.assertIn("DTEND;VALUE=DATE:20270101", w_ics.text)
+            self.assertIn(f"SUMMARY:[GATE_PREP] Alpha\\\\Beta\\; Gamma\\, Delta {uid}", w_ics.text)
+
+            r_ics = self.client.get("/work/reminders/export?format=ics")
+            self.assertEqual(r_ics.status_code, 200)
+            self.assertIn(f"UID:reminder-{rem_id}@prince-ai-team.local", r_ics.text)
+            self.assertIn("DTSTART;VALUE=DATE:20261231", r_ics.text)
+            self.assertIn("DTEND;VALUE=DATE:20270101", r_ics.text)
+        finally:
+            db = SessionLocal()
+            db.query(WorkItem).filter(WorkItem.id == item_id).delete(synchronize_session=False)
+            db.query(Reminder).filter(Reminder.id == rem_id).delete(synchronize_session=False)
+            db.commit()
+            db.close()
+
+    def test_health_badge_html_escaping(self):
+        with patch("main.default_provider.check_status", return_value={
+            "online": False,
+            "model": '<script>alert(1)</script>',
+            "message": 'Err "quote" <tag>',
+        }):
+            resp = self.client.get("/api/health-badge")
+            self.assertEqual(resp.status_code, 200)
+            self.assertNotIn("<script>", resp.text)
+            self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", resp.text)
+            self.assertIn("Err &quot;quote&quot; &lt;tag&gt;", resp.text)
+
+    def test_drafts_posted_count_badge(self):
+        import uuid
+        from db.session import SessionLocal
+        from db.models import Draft
+
+        uid = uuid.uuid4().hex[:6]
+        db = SessionLocal()
+        d = Draft(platform="linkedin", type="post", status="posted_manually", content=f"BadgePosted {uid}")
+        db.add(d)
+        db.commit()
+        d_id = d.id
+        db.close()
+
+        try:
+            resp = self.client.get("/drafts")
+            self.assertEqual(resp.status_code, 200)
+            self.assertIn("Clear Posted (", resp.text)
+        finally:
+            db = SessionLocal()
+            db.query(Draft).filter(Draft.id == d_id).delete(synchronize_session=False)
+            db.commit()
+            db.close()
+
 
 if __name__ == "__main__":
     unittest.main()
