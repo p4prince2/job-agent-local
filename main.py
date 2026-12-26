@@ -1093,13 +1093,18 @@ def toggle_work_item(request: Request, item_id: int, db: Session = Depends(get_d
         subtask_prefix = '<span style="color: var(--primary); font-size: 0.85rem; margin-right: 0.2rem;">↳</span>' if item.parent_id else ""
         subtask_note = f'<span style="font-size: 0.7rem; color: var(--primary); margin-left: 0.4rem;">[Subtask of #{item.parent_id}]</span>' if item.parent_id else ""
         today_date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        safe_title = html.escape(item.title or "")
+        safe_tag = html.escape(item.project_tag or "")
+        safe_priority = html.escape(item.priority or "")
+        safe_status = html.escape(item.status or "")
         if item.due_date:
+            safe_due = html.escape(item.due_date)
             if not is_done and item.due_date < today_date:
-                due_chip = f'<span class="badge badge-automation" style="font-size: 0.7rem; font-weight: 700; margin-left: 0.4rem;">⚠️ Overdue: {item.due_date}</span>'
+                due_chip = f'<span class="badge badge-automation" style="font-size: 0.7rem; font-weight: 700; margin-left: 0.4rem;">⚠️ Overdue: {safe_due}</span>'
             elif not is_done and item.due_date == today_date:
                 due_chip = f'<span class="badge badge-daily" style="font-size: 0.7rem; font-weight: 700; margin-left: 0.4rem;">🚨 Due Today</span>'
             else:
-                due_chip = f'<span class="badge" style="font-size: 0.7rem; background: var(--bg); border: 1px solid var(--border); color: var(--text-main); margin-left: 0.4rem;">📅 Due: {item.due_date}</span>'
+                due_chip = f'<span class="badge" style="font-size: 0.7rem; background: var(--bg); border: 1px solid var(--border); color: var(--text-main); margin-left: 0.4rem;">📅 Due: {safe_due}</span>'
         else:
             due_chip = ""
         snooze_chips = ""
@@ -1130,12 +1135,12 @@ def toggle_work_item(request: Request, item_id: int, db: Session = Depends(get_d
             </form>
             <div>
               <div style="{line_style}">
-                {subtask_prefix}{item.title}
+                {subtask_prefix}{safe_title}
               </div>
               <span class="badge badge-daily" style="font-size: 0.7rem; padding: 0.1rem 0.4rem;">
-                {item.project_tag}
+                {safe_tag}
               </span>
-              <span style="font-size: 0.75rem; color: var(--text-muted); margin-left: 0.4rem;">Priority: {item.priority}</span>
+              <span style="font-size: 0.75rem; color: var(--text-muted); margin-left: 0.4rem;">Priority: {safe_priority}</span>
               {due_chip}
               {snooze_chips}
               {subtask_note}
@@ -1143,7 +1148,7 @@ def toggle_work_item(request: Request, item_id: int, db: Session = Depends(get_d
           </div>
           <div style="display: flex; align-items: center; gap: 0.5rem;">
             <span class="badge {badge_cls}" style="font-size: 0.75rem;">
-              {item.status}
+              {safe_status}
             </span>
             <form action="/work/delete/{item.id}" method="POST"
                   hx-post="/work/delete/{item.id}"
@@ -1279,13 +1284,14 @@ def cycle_work_item_priority(
     log_event("DailyWorkAgent", f"Updated priority for WorkItem #{item.id}: {old_pri} -> {item.priority}")
     if request.headers.get("HX-Request"):
         pri_color = "#DC2626" if item.priority == "high" else ("#D97706" if item.priority == "medium" else "#2563EB")
+        safe_priority = html.escape(item.priority or "")
         return HTMLResponse(f"""
         <form id="priority-form-{item.id}" action="/work/priority/cycle/{item.id}" method="POST"
               hx-post="/work/priority/cycle/{item.id}"
               hx-target="#priority-form-{item.id}"
               hx-swap="outerHTML" style="margin: 0; display: inline;">
           <button type="submit" class="btn btn-secondary" style="font-size: 0.7rem; padding: 0.08rem 0.35rem; margin-left: 0.4rem; text-transform: uppercase; color: {pri_color}; font-weight: 600;" title="Click to cycle priority (low -> medium -> high)">
-            ⚡ {item.priority}
+            ⚡ {safe_priority}
           </button>
         </form>
         """)
@@ -2165,10 +2171,10 @@ def run_system_self_test(request: Request, db: Session = Depends(get_db)):
         icon = "🟢" if r["status"] == "PASS" else ("🟡" if r["status"] == "WARN" else "🔴")
         rows += f"""
         <tr>
-            <td style="font-weight: 600;">{r['subsystem']}</td>
-            <td><span class="badge {badge_cls}">{icon} {r['status']}</span></td>
-            <td><code>{r['latency']}</code></td>
-            <td style="color: var(--text-muted); font-size: 0.85rem;">{r['detail']}</td>
+            <td style="font-weight: 600;">{html.escape(str(r['subsystem']))}</td>
+            <td><span class="badge {badge_cls}">{icon} {html.escape(str(r['status']))}</span></td>
+            <td><code>{html.escape(str(r['latency']))}</code></td>
+            <td style="color: var(--text-muted); font-size: 0.85rem;">{html.escape(str(r['detail']))}</td>
         </tr>
         """
 

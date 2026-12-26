@@ -1235,7 +1235,7 @@ Architecture diagram with SQLite and local LLM icons.
         self.assertIn("System Diagnostics Report", resp.text)
         self.assertIn("SQLite Database", resp.text)
         self.assertIn("LLM Engine", resp.text)
-        self.assertIn("Storage & I/O", resp.text)
+        self.assertIn("Storage &amp; I/O", resp.text)
         self.assertIn("Safety Gate", resp.text)
 
     def test_work_due_filter_overdue_today_upcoming(self):
@@ -2012,6 +2012,47 @@ Architecture diagram with SQLite and local LLM icons.
             db.query(Draft).filter(Draft.id == d_id).delete(synchronize_session=False)
             db.commit()
             db.close()
+
+    def test_htmx_work_toggle_html_escaping(self):
+        import uuid
+        from db.session import SessionLocal
+        from db.models import WorkItem
+
+        uid = uuid.uuid4().hex[:6]
+        db = SessionLocal()
+        item = WorkItem(title=f"<img src=x onerror=alert(1)> {uid}", project_tag="ai_ml", priority="high", status="todo")
+        db.add(item)
+        db.commit()
+        item_id = item.id
+        db.close()
+
+        try:
+            resp = self.client.post(f"/work/toggle/{item_id}", headers={"HX-Request": "true"})
+            self.assertEqual(resp.status_code, 200)
+            self.assertNotIn("<img src=x", resp.text)
+            self.assertIn("&lt;img src=x onerror=alert(1)&gt;", resp.text)
+        finally:
+            db = SessionLocal()
+            db.query(WorkItem).filter(WorkItem.id == item_id).delete(synchronize_session=False)
+            db.commit()
+            db.close()
+
+    def test_self_test_html_escaping(self):
+        with patch("main.default_provider.check_status", return_value={
+            "online": False,
+            "provider": "mock",
+            "message": "<script>evil()</script>",
+        }):
+            resp = self.client.post("/settings/self-test")
+            self.assertEqual(resp.status_code, 200)
+            self.assertNotIn("<script>evil()</script>", resp.text)
+            self.assertIn("&lt;script&gt;evil()&lt;/script&gt;", resp.text)
+
+    def test_template_search_query_urlencoded(self):
+        resp = self.client.get("/work?q=A%26B+C")
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("q=A%26B%20C", resp.text)
+        self.assertNotIn("q=A&B C", resp.text)
 
 
 if __name__ == "__main__":
