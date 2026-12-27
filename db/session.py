@@ -16,12 +16,13 @@ engine = create_engine(
     echo=False
 )
 
-# Enable SQLite foreign key enforcement
+# Enable SQLite foreign key enforcement and busy timeout for concurrent access
 if DATABASE_URL.startswith("sqlite"):
     @event.listens_for(engine, "connect")
     def set_sqlite_pragma(dbapi_connection, connection_record):
         cursor = dbapi_connection.cursor()
         cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.execute("PRAGMA busy_timeout=5000")
         cursor.close()
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)

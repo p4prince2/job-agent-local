@@ -1815,14 +1815,18 @@ def resolve_approval_endpoint(
     decision: str = Form(...),
     db: Session = Depends(get_db)
 ):
-    ApprovalManager.resolve_approval(approval_id, decision=decision, db=db)
+    clean_decision = decision.strip().lower()
+    if clean_decision not in ("approved", "rejected"):
+        raise HTTPException(status_code=400, detail="Decision must be 'approved' or 'rejected'")
+    ApprovalManager.resolve_approval(approval_id, decision=clean_decision, db=db)
     if request.headers.get("HX-Request"):
-        status_color = "#059669" if decision == "approved" else "#DC2626"
-        icon = "✅" if decision == "approved" else "❌"
+        status_color = "#059669" if clean_decision == "approved" else "#DC2626"
+        icon = "✅" if clean_decision == "approved" else "❌"
+        safe_decision = html.escape(clean_decision)
         return HTMLResponse(f"""
         <div style="border: 1px solid {status_color}; background: #F8FAFC; padding: 1rem 1.25rem; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
             <div>
-                <strong>{icon} Action #{approval_id} Resolved:</strong> Marked as <span style="font-weight: 700; color: {status_color}; text-transform: uppercase;">{decision}</span>.
+                <strong>{icon} Action #{approval_id} Resolved:</strong> Marked as <span style="font-weight: 700; color: {status_color}; text-transform: uppercase;">{safe_decision}</span>.
             </div>
             <span style="font-size: 0.8rem; color: var(--text-muted);">{datetime.now(timezone.utc).strftime('%H:%M:%S')} UTC</span>
         </div>
@@ -2013,9 +2017,13 @@ def request_model_change_endpoint(
 
 
 @app.get("/settings/backup")
-def backup_database_endpoint():
-    """Download a snapshot of the local SQLite database for disaster recovery and portability."""
+def backup_database_endpoint(background_tasks: BackgroundTasks):
+    """Download a consistent point-in-time snapshot of the local SQLite database."""
+    import os
+    import sqlite3
+    import tempfile
     from pathlib import Path
+
     db_path = BASE_DIR / "data" / "prince_ai_team.db"
     if not db_path.exists():
         local_path = Path("data/prince_ai_team.db")
@@ -2024,12 +2032,34 @@ def backup_database_endpoint():
         else:
             raise HTTPException(status_code=404, detail="Database file not found on disk.")
 
+    fd, tmp_name = tempfile.mkstemp(prefix="prince_ai_team_backup_", suffix=".db")
+    os.close(fd)
+    tmp_path = Path(tmp_name)
+
+    try:
+        src_conn = sqlite3.connect(str(db_path))
+        dst_conn = sqlite3.connect(str(tmp_path))
+        try:
+            src_conn.backup(dst_conn)
+        finally:
+            dst_conn.close()
+            src_conn.close()
+    except Exception as exc:
+        tmp_path.unlink(missing_ok=True)
+        raise HTTPException(status_code=500, detail=f"Failed to create database snapshot: {exc}")
+
+    def _cleanup_snapshot(path: Path) -> None:
+        path.unlink(missing_ok=True)
+
+    background_tasks.add_task(_cleanup_snapshot, tmp_path)
+
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
     backup_filename = f"prince_ai_team_backup_{timestamp}.db"
     return FileResponse(
-        path=str(db_path),
+        path=str(tmp_path),
         filename=backup_filename,
-        media_type="application/x-sqlite3"
+        media_type="application/x-sqlite3",
+        background=background_tasks
     )
 
 

@@ -2054,6 +2054,42 @@ Architecture diagram with SQLite and local LLM icons.
         self.assertIn("q=A%26B%20C", resp.text)
         self.assertNotIn("q=A&B C", resp.text)
 
+    def test_resolve_approval_invalid_decision_returns_400(self):
+        resp = self.client.post(
+            "/approvals/resolve/999999",
+            data={"decision": "<script>alert(1)</script>"},
+            headers={"HX-Request": "true"}
+        )
+        self.assertEqual(resp.status_code, 400)
+
+    def test_sqlite_backup_is_valid_snapshot(self):
+        import os, sqlite3, tempfile
+        from pathlib import Path
+
+        resp = self.client.get("/settings/backup")
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(resp.content.startswith(b"SQLite format 3\x00"))
+
+        fd, tmp_name = tempfile.mkstemp(suffix=".db")
+        os.close(fd)
+        tmp_path = Path(tmp_name)
+        try:
+            tmp_path.write_bytes(resp.content)
+            conn = sqlite3.connect(str(tmp_path))
+            try:
+                check = conn.execute("PRAGMA integrity_check").fetchone()[0]
+                self.assertEqual(check, "ok")
+            finally:
+                conn.close()
+        finally:
+            tmp_path.unlink(missing_ok=True)
+
+    def test_sqlite_busy_timeout_pragma(self):
+        from db.session import engine
+        with engine.connect() as conn:
+            timeout = conn.exec_driver_sql("PRAGMA busy_timeout").fetchone()[0]
+            self.assertEqual(timeout, 5000)
+
 
 if __name__ == "__main__":
     unittest.main()
