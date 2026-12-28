@@ -54,7 +54,6 @@ def _process_due_reminders(db: Session) -> None:
         task_title = rem.work_item.title if rem.work_item else "Scheduled Check-in"
         msg = f"🔔 IN-APP REMINDER: Check-in due for '{task_title}' (Scheduled: {rem.remind_at})"
         log_event("DailyWorkAgent", msg, level="INFO")
-        logger.info(msg)
 
 
 def check_due_reminders():
@@ -1061,11 +1060,16 @@ def create_work_item_endpoint(
     due_date: Optional[str] = Form(None),
     db: Session = Depends(get_db)
 ):
+    clean_title = title.strip()
+    if not clean_title:
+        raise HTTPException(status_code=400, detail="Title cannot be empty")
+    clean_tag = project_tag.strip().lower() or "general"
+    clean_pri = priority.strip().lower() if priority.strip().lower() in ("high", "medium", "low") else "medium"
     clean_due = due_date.strip() if due_date and due_date.strip() else None
     item = WorkItem(
-        title=title.strip(),
-        project_tag=project_tag,
-        priority=priority,
+        title=clean_title,
+        project_tag=clean_tag,
+        priority=clean_pri,
         due_date=clean_due,
         status="todo",
         created_at=datetime.now(timezone.utc)
@@ -1840,8 +1844,11 @@ def bulk_resolve_approvals_endpoint(
     db: Session = Depends(get_db)
 ):
     """Resolves all pending approvals in one click."""
-    count = ApprovalManager.resolve_all_pending(decision=decision, db=db)
-    logger.info(f"Bulk resolved {count} pending approvals as {decision.upper()}")
+    clean_decision = decision.strip().lower()
+    if clean_decision not in ("approved", "rejected"):
+        raise HTTPException(status_code=400, detail="Decision must be 'approved' or 'rejected'")
+    count = ApprovalManager.resolve_all_pending(decision=clean_decision, db=db)
+    logger.info(f"Bulk resolved {count} pending approvals as {clean_decision.upper()}")
     return RedirectResponse(url="/approvals", status_code=303)
 
 

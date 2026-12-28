@@ -26,8 +26,9 @@ console_handler = logging.StreamHandler()
 # Standard python logger
 _logger = logging.getLogger("PrinceAITeam")
 _logger.setLevel(getattr(logging, LOG_LEVEL.upper(), logging.INFO))
-_logger.addHandler(file_handler)
-_logger.addHandler(console_handler)
+if not _logger.handlers:
+    _logger.addHandler(file_handler)
+    _logger.addHandler(console_handler)
 
 
 def log_event(agent_name: str, message: str, level: str = "INFO") -> None:

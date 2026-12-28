@@ -2090,6 +2090,66 @@ Architecture diagram with SQLite and local LLM icons.
             timeout = conn.exec_driver_sql("PRAGMA busy_timeout").fetchone()[0]
             self.assertEqual(timeout, 5000)
 
+    def test_bulk_resolve_invalid_decision_returns_400(self):
+        resp = self.client.post("/approvals/bulk-resolve", data={"decision": "maybe"})
+        self.assertEqual(resp.status_code, 400)
+
+    def test_work_create_validation_and_normalization(self):
+        import uuid
+        from db.session import SessionLocal
+        from db.models import WorkItem
+
+        bad = self.client.post("/work/create", data={"title": "   ", "project_tag": "ai_ml"})
+        self.assertEqual(bad.status_code, 400)
+
+        uid = uuid.uuid4().hex[:6]
+        ok = self.client.post(
+            "/work/create",
+            data={"title": f"NormTask {uid}", "project_tag": "  AI_ML ", "priority": "URGENT"},
+            follow_redirects=False
+        )
+        self.assertEqual(ok.status_code, 303)
+
+        db = SessionLocal()
+        item = db.query(WorkItem).filter(WorkItem.title == f"NormTask {uid}").first()
+        try:
+            self.assertIsNotNone(item)
+            self.assertEqual(item.project_tag, "ai_ml")
+            self.assertEqual(item.priority, "medium")
+        finally:
+            if item:
+                db.delete(item)
+                db.commit()
+            db.close()
+
+    def test_due_reminder_logged_once(self):
+        import uuid
+        from db.session import SessionLocal
+        from db.models import WorkItem, Reminder, Log
+        from main import _process_due_reminders
+
+        uid = uuid.uuid4().hex[:6]
+        db = SessionLocal()
+        item = WorkItem(title=f"OnceLog {uid}", project_tag="ai_ml", status="todo")
+        db.add(item)
+        db.commit()
+        db.refresh(item)
+        rem = Reminder(work_item_id=item.id, remind_at="2020-01-01 00:00", fired=False)
+        db.add(rem)
+        db.commit()
+        db.refresh(rem)
+
+        try:
+            _process_due_reminders(db)
+            logs = db.query(Log).filter(Log.message.ilike(f"%OnceLog {uid}%")).all()
+            self.assertEqual(len(logs), 1)
+        finally:
+            db.query(Log).filter(Log.message.ilike(f"%OnceLog {uid}%")).delete(synchronize_session=False)
+            db.query(Reminder).filter(Reminder.id == rem.id).delete(synchronize_session=False)
+            db.query(WorkItem).filter(WorkItem.id == item.id).delete(synchronize_session=False)
+            db.commit()
+            db.close()
+
 
 if __name__ == "__main__":
     unittest.main()
