@@ -177,7 +177,10 @@ Provide your structured architectural review and actionable recommendations.
             if Path(clean_w).exists() and clean_w.lower() not in ["the", "a", "in", "for", "to", "at", "and", "my", "repo", "repository", "review"]:
                 return clean_w
             if "github.com/" in clean_w:
-                return "/".join(clean_w.rstrip("/").split("github.com/")[-1].split("/")[:2])
+                parts = clean_w.rstrip("/").split("github.com/")[-1].split("/")[:2]
+                if len(parts) == 2 and parts[1].endswith(".git"):
+                    parts[1] = parts[1][:-4]
+                return "/".join(parts)
             if "/" in clean_w and not clean_w.startswith("http"):
                 return clean_w
 

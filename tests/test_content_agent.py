@@ -133,6 +133,15 @@ class TestContentAgent(unittest.TestCase):
         self.assertEqual(polished.type, "polished_concise")
         self.assertIn("RAG gives fresh context", polished.content)
 
+    def test_url_only_non_x_host_not_compound_social(self):
+        """Ensure URLs that only contain 'x.com' in path don't trigger compound_social."""
+        res = self.agent.execute(
+            "https://example.com/firefox.com/article",
+            context={"source_url": "https://example.com/firefox.com/article", "target_post": "Test article"},
+            db=self.db
+        )
+        self.assertNotEqual(res.get("pipeline"), "compound_social")
+
 
 if __name__ == "__main__":
     unittest.main()

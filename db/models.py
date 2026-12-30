@@ -16,6 +16,15 @@ def utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def _elapsed_seconds(start: Optional[datetime], end: Optional[datetime]) -> Optional[float]:
+    """Calculates elapsed seconds safely even if one datetime is naive (SQLite) and one is aware."""
+    if not start or not end:
+        return None
+    s = start.astimezone(timezone.utc) if start.tzinfo else start.replace(tzinfo=timezone.utc)
+    e = end.astimezone(timezone.utc) if end.tzinfo else end.replace(tzinfo=timezone.utc)
+    return round(max(0.0, (e - s).total_seconds()), 1)
+
+
 class Task(Base):
     """Represents a user request and its lifecycle."""
     __tablename__ = "tasks"
@@ -41,10 +50,7 @@ class Task(Base):
 
     def get_duration_seconds(self) -> Optional[float]:
         """Calculates total execution turnaround time in seconds."""
-        if self.created_at and self.completed_at:
-            delta = (self.completed_at - self.created_at).total_seconds()
-            return round(max(0.0, delta), 1)
-        return None
+        return _elapsed_seconds(self.created_at, self.completed_at)
 
 
 class AgentRun(Base):
@@ -64,10 +70,7 @@ class AgentRun(Base):
 
     def get_duration_seconds(self) -> Optional[float]:
         """Calculates agent run duration in seconds."""
-        if self.started_at and self.finished_at:
-            delta = (self.finished_at - self.started_at).total_seconds()
-            return round(max(0.0, delta), 1)
-        return None
+        return _elapsed_seconds(self.started_at, self.finished_at)
 
 
 class Draft(Base):

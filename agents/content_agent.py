@@ -14,6 +14,7 @@ Never publishes without human approval.
 """
 
 import re
+from urllib.parse import urlparse
 from typing import Any, Dict, List, Optional
 from sqlalchemy.orm import Session
 from config import TECH_NICHES
@@ -105,7 +106,10 @@ class ContentAgent:
             is_url_only = bool(re.match(r"^https?://\S+$", task.strip()))
             is_reply = any(k in task_lower for k in ["reply", "comment", "respond", "reaction to post"])
 
-            if is_url_only and context and ("x.com" in context.get("source_url", "") or "twitter.com" in context.get("source_url", "")):
+            source_url = (context or {}).get("source_url", "")
+            source_host = (urlparse(source_url).hostname or "").lower() if source_url else ""
+            is_x_source = source_host in ("x.com", "twitter.com") or source_host.endswith((".x.com", ".twitter.com"))
+            if is_url_only and is_x_source:
                 # If an X post URL was given directly, generate both ranked replies AND in-depth analysis drafts!
                 reply_result = self._execute_reply_pipeline(task, context, db)
                 target_snip = context.get('target_post', task)[:120]

@@ -114,6 +114,10 @@ class TestGitHubAgent(unittest.TestCase):
             self.assertEqual(len(res), 1)
             self.assertIn("error", res[0])
 
+    def test_github_url_strips_git_suffix(self):
+        resolved = self.agent._resolve_target_repo("Audit https://github.com/p4prince2/job-agent-local.git", None)
+        self.assertEqual(resolved, "p4prince2/job-agent-local")
+
 
 if __name__ == "__main__":
     unittest.main()

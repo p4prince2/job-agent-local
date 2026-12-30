@@ -2160,6 +2160,18 @@ Architecture diagram with SQLite and local LLM icons.
         self.assertEqual(self.client.post("/work/reminders/snooze/1", data={"minutes": -10}).status_code, 400)
         self.assertEqual(self.client.post("/work/reminders/snooze/1", data={"minutes": 20000}).status_code, 400)
 
+    def test_duration_handles_naive_and_aware_datetimes(self):
+        from datetime import datetime, timezone, timedelta
+        from db.models import Task, AgentRun
+
+        naive_start = datetime(2026, 1, 1, 10, 0, 0)
+        aware_end = datetime(2026, 1, 1, 10, 0, 5, tzinfo=timezone.utc)
+        task = Task(raw_input="test", created_at=naive_start, completed_at=aware_end)
+        self.assertEqual(task.get_duration_seconds(), 5.0)
+
+        run = AgentRun(task_id=1, agent_name="Test", input="x", started_at=naive_start, finished_at=aware_end + timedelta(seconds=2))
+        self.assertEqual(run.get_duration_seconds(), 7.0)
+
 
 if __name__ == "__main__":
     unittest.main()
