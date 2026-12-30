@@ -39,14 +39,17 @@ def main():
     init_db()
     print("  -> [OK] Database schema initialized (data/prince_ai_team.db)")
 
-    print("\n[2/3] Verifying Local AI Provider (Ollama)...")
+    print("\n[2/3] Verifying AI Provider...")
     status = default_provider.check_status()
+    provider_label = status.get("provider", "ollama").upper()
     if status.get("online"):
-        print(f"  -> [OK] Ollama is ONLINE at {status.get('host')}")
-        print(f"  -> [OK] Active model: '{status.get('model')}' (Free, offline, private)")
+        host_info = status.get("host") or "local"
+        print(f"  -> [OK] {provider_label} is ONLINE ({host_info})")
+        print(f"  -> [OK] Active model: '{status.get('model')}'")
     else:
         print(f"  -> [WARN] {status.get('message')}")
-        print("  -> Ensure Ollama is running in the background: `ollama serve`")
+        if provider_label == "OLLAMA":
+            print("  -> Ensure Ollama is running in the background: `ollama serve`")
 
     if args.check:
         print("\n[Pre-flight Checks Completed Successfully]")

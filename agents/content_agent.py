@@ -85,6 +85,14 @@ BANNED_REPLY_PATTERNS = [
 ]
 
 
+def _is_x_url(url: str) -> bool:
+    """Returns True only when the URL hostname is x.com/twitter.com or a subdomain."""
+    if not url:
+        return False
+    host = (urlparse(url).hostname or "").lower()
+    return host in ("x.com", "twitter.com") or host.endswith((".x.com", ".twitter.com"))
+
+
 class ContentAgent:
     """Specialized Content Agent with Original and Reply pipelines."""
 
@@ -107,9 +115,7 @@ class ContentAgent:
             is_reply = any(k in task_lower for k in ["reply", "comment", "respond", "reaction to post"])
 
             source_url = (context or {}).get("source_url", "")
-            source_host = (urlparse(source_url).hostname or "").lower() if source_url else ""
-            is_x_source = source_host in ("x.com", "twitter.com") or source_host.endswith((".x.com", ".twitter.com"))
-            if is_url_only and is_x_source:
+            if is_url_only and _is_x_url(source_url):
                 # If an X post URL was given directly, generate both ranked replies AND in-depth analysis drafts!
                 reply_result = self._execute_reply_pipeline(task, context, db)
                 target_snip = context.get('target_post', task)[:120]
@@ -246,8 +252,8 @@ class ContentAgent:
         cleaned_response = self._apply_reply_quality_gate(raw_response)
 
         # Platform check
-        source_url = (context.get("source_url") or "").lower() if context else ""
-        platform = "x" if ("tweet" in task.lower() or " x " in task.lower() or "x.com" in source_url or "twitter.com" in source_url) else "linkedin"
+        source_url = (context.get("source_url") or "") if context else ""
+        platform = "x" if ("tweet" in task.lower() or " x " in task.lower() or _is_x_url(source_url)) else "linkedin"
         source_ref = context.get("source_url") if context else None
 
         d_reply = Draft(

@@ -142,6 +142,16 @@ class TestContentAgent(unittest.TestCase):
         )
         self.assertNotEqual(res.get("pipeline"), "compound_social")
 
+    def test_reply_pipeline_uses_exact_x_host(self):
+        """Ensure reply platform detection checks hostname rather than URL substring."""
+        res = self.agent._execute_reply_pipeline(
+            "Reply to this blog post",
+            context={"source_url": "https://example.com/firefox.com/post"},
+            db=self.db
+        )
+        draft = self.db.query(Draft).filter(Draft.id == res["draft_id"]).first()
+        self.assertEqual(draft.platform, "linkedin")
+
 
 if __name__ == "__main__":
     unittest.main()
