@@ -74,7 +74,10 @@ class AnthropicProvider(LLMProvider):
             resp = requests.post(self.endpoint, headers=headers, json=payload, timeout=60)
             if resp.status_code == 200:
                 data = resp.json()
-                return data["content"][0]["text"].strip()
+                blocks = data.get("content") or []
+                if blocks and isinstance(blocks[0], dict) and "text" in blocks[0]:
+                    return blocks[0]["text"].strip()
+                return ""
             else:
                 return f"[Anthropic Error {resp.status_code}: {resp.text}]"
         except Exception as e:

@@ -60,6 +60,16 @@ class TestLLMProviders(unittest.TestCase):
         out = ollama.generate("Test prompt string")
         self.assertTrue(out.startswith("[Offline Error]") or out.startswith("[Ollama"))
 
+    def test_anthropic_provider_handles_empty_content(self):
+        from unittest.mock import MagicMock, patch
+        from llm.anthropic_provider import AnthropicProvider
+
+        provider = AnthropicProvider(api_key="sk-ant-test")
+        mock_resp = MagicMock(status_code=200)
+        mock_resp.json.return_value = {"content": []}
+        with patch("llm.anthropic_provider.requests.post", return_value=mock_resp):
+            self.assertEqual(provider.generate("hello"), "")
+
 
 if __name__ == "__main__":
     unittest.main()

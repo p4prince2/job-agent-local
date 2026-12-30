@@ -37,6 +37,8 @@ class GitHubTools:
             resp = requests.get(url, headers=self._headers(), timeout=10)
             if resp.status_code == 200:
                 repos = resp.json()
+                if not isinstance(repos, list):
+                    return [{"error": "Unexpected response format from GitHub API."}]
                 return [{
                     "name": r.get("name"),
                     "full_name": r.get("full_name"),
@@ -191,7 +193,11 @@ class GitHubTools:
             has_env_example = ".env.example" in files
             has_gitignore = ".gitignore" in files
 
-            py_file_count = len(list(p.rglob("*.py"))) if len(dirs) <= 25 else len([f for f in files if f.endswith(".py")])
+            ignored_dirs = {".git", ".venv", "venv", "env", "__pycache__", "node_modules", ".pytest_cache", ".mypy_cache"}
+            py_file_count = 0
+            for root, walk_dirs, walk_files in os.walk(p):
+                walk_dirs[:] = [d for d in walk_dirs if d not in ignored_dirs]
+                py_file_count += sum(1 for fname in walk_files if fname.endswith(".py"))
 
             git_branch = None
             git_commit = None

@@ -87,6 +87,33 @@ class TestGitHubAgent(unittest.TestCase):
         self.db.delete(app)
         self.db.commit()
 
+    def test_inspect_local_repo_ignores_vendor_dirs(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "app.py").write_text("print('hi')\n", encoding="utf-8")
+            (root / ".venv").mkdir()
+            (root / ".venv" / "dep.py").write_text("x = 1\n", encoding="utf-8")
+            (root / "node_modules").mkdir()
+            (root / "node_modules" / "ignored.py").write_text("y = 2\n", encoding="utf-8")
+            (root / "__pycache__").mkdir()
+            (root / "__pycache__" / "cache.py").write_text("z = 3\n", encoding="utf-8")
+
+            telemetry = self.agent.github_tools.inspect_local_repo(str(root))
+            self.assertEqual(telemetry["python_files_count"], 1)
+
+    def test_list_user_repos_handles_non_list_response(self):
+        from unittest.mock import MagicMock, patch
+
+        mock_resp = MagicMock(status_code=200)
+        mock_resp.json.return_value = {"message": "unexpected"}
+        with patch("tools.github_tools.requests.get", return_value=mock_resp):
+            res = self.agent.github_tools.list_user_repos("p4prince2")
+            self.assertEqual(len(res), 1)
+            self.assertIn("error", res[0])
+
 
 if __name__ == "__main__":
     unittest.main()
