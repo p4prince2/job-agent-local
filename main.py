@@ -1019,6 +1019,8 @@ def snooze_all_overdue_work_items_endpoint(
     db: Session = Depends(get_db)
 ):
     """Batches all currently overdue tasks and bumps their due date forward to today + N days."""
+    if days < 1 or days > 365:
+        raise HTTPException(status_code=400, detail="Days must be between 1 and 365")
     today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     overdue_items = db.query(WorkItem).filter(
         WorkItem.status != "done",
@@ -1185,6 +1187,8 @@ def reschedule_work_item_endpoint(
     db: Session = Depends(get_db)
 ):
     """Reschedules an active work item by N days from today or its current due date."""
+    if days < 1 or days > 365:
+        raise HTTPException(status_code=400, detail="Days must be between 1 and 365")
     item = db.query(WorkItem).filter(WorkItem.id == item_id).first()
     if not item:
         raise HTTPException(status_code=404, detail="Work item not found")
@@ -1346,6 +1350,8 @@ def snooze_all_reminders_endpoint(
     db: Session = Depends(get_db)
 ):
     """Snoozes all pending in-app reminders forward by N minutes."""
+    if minutes < 1 or minutes > 10080:
+        raise HTTPException(status_code=400, detail="Minutes must be between 1 and 10080")
     pending = db.query(Reminder).filter(Reminder.fired == False).all()
     new_time = (datetime.now(timezone.utc) + timedelta(minutes=minutes)).strftime("%Y-%m-%d %H:%M")
     for rem in pending:
@@ -1417,6 +1423,8 @@ def snooze_reminder_endpoint(
     minutes: int = Form(60),
     db: Session = Depends(get_db)
 ):
+    if minutes < 1 or minutes > 10080:
+        raise HTTPException(status_code=400, detail="Minutes must be between 1 and 10080")
     rem = db.query(Reminder).filter(Reminder.id == reminder_id).first()
     if rem:
         rem.remind_at = (datetime.now(timezone.utc) + timedelta(minutes=minutes)).strftime("%Y-%m-%d %H:%M")

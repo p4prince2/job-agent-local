@@ -2150,6 +2150,16 @@ Architecture diagram with SQLite and local LLM icons.
             db.commit()
             db.close()
 
+    def test_snooze_and_reschedule_bounds_validation(self):
+        self.assertEqual(self.client.post("/work/snooze-all-overdue", data={"days": 0}).status_code, 400)
+        self.assertEqual(self.client.post("/work/snooze-all-overdue", data={"days": 99999}).status_code, 400)
+        self.assertEqual(self.client.post("/work/reschedule/1", data={"days": -5}).status_code, 400)
+        self.assertEqual(self.client.post("/work/reschedule/1", data={"days": 400}).status_code, 400)
+        self.assertEqual(self.client.post("/work/reminders/snooze-all", data={"minutes": 0}).status_code, 400)
+        self.assertEqual(self.client.post("/work/reminders/snooze-all", data={"minutes": 99999}).status_code, 400)
+        self.assertEqual(self.client.post("/work/reminders/snooze/1", data={"minutes": -10}).status_code, 400)
+        self.assertEqual(self.client.post("/work/reminders/snooze/1", data={"minutes": 20000}).status_code, 400)
+
 
 if __name__ == "__main__":
     unittest.main()

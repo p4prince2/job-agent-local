@@ -32,6 +32,27 @@ class TestWebTools(unittest.TestCase):
         route = supervisor.route_task(url_prompt)
         self.assertIn("ContentAgent", route)
 
+    def test_x_host_matching_and_oembed_encoding(self):
+        from unittest.mock import MagicMock, patch
+
+        # Unrelated domain containing 'x.com' must go to generic web fetcher
+        mock_generic = MagicMock(status_code=200, text="<html><title>Generic</title></html>")
+        with patch("tools.web_tools.requests.get", return_value=mock_generic) as mock_get:
+            res = self.tools.fetch_url_content("https://example.com/firefox.com/status/123")
+            self.assertEqual(res["platform"], "web")
+            self.assertEqual(mock_get.call_args[0][0], "https://example.com/firefox.com/status/123")
+
+        # X oEmbed URL must percent-encode query parameters
+        mock_oembed = MagicMock(status_code=200)
+        mock_oembed.json.return_value = {"html": "<p>Hello</p>", "author_name": "Test"}
+        target_url = "https://x.com/user/status/123?s=20&t=abc"
+        with patch("tools.web_tools.requests.get", return_value=mock_oembed) as mock_get:
+            res = self.tools._fetch_x_oembed(target_url)
+            self.assertTrue(res["success"])
+            called_url = mock_get.call_args[0][0]
+            self.assertIn("url=https%3A%2F%2Fx.com%2Fuser%2Fstatus%2F123%3Fs%3D20%26t%3Dabc", called_url)
+            self.assertNotIn("&t=abc", called_url)
+
 
 if __name__ == "__main__":
     unittest.main()

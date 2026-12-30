@@ -6,6 +6,7 @@ X (Twitter) posts via public oEmbed, technical articles, and documentation.
 
 import html
 import re
+from urllib.parse import quote, urlparse
 import requests
 from typing import Any, Dict, List, Optional
 from logging_utils.logger import get_logger
@@ -33,10 +34,15 @@ class WebTools:
     def fetch_url_content(self, url: str) -> Dict[str, Any]:
         """Fetches metadata and readable content from a URL."""
         clean_url = url.strip()
-        url_lower = clean_url.lower()
 
-        # Handle X (Twitter) URLs via syndication and oEmbed
-        if "x.com" in url_lower or "twitter.com" in url_lower:
+        # Handle X (Twitter) URLs via syndication and oEmbed (exact host match)
+        parsed_host = (urlparse(clean_url).hostname or "").lower()
+        is_x_host = (
+            parsed_host in ("x.com", "twitter.com")
+            or parsed_host.endswith(".x.com")
+            or parsed_host.endswith(".twitter.com")
+        )
+        if is_x_host:
             tweet_id_match = re.search(r"status/(\d+)", clean_url)
             if tweet_id_match:
                 tweet_id = tweet_id_match.group(1)
@@ -70,7 +76,7 @@ class WebTools:
 
     def _fetch_x_oembed(self, url: str) -> Dict[str, Any]:
         """Fetches public X/Twitter post text via publish.twitter.com/oembed."""
-        oembed_endpoint = f"https://publish.twitter.com/oembed?url={url}"
+        oembed_endpoint = f"https://publish.twitter.com/oembed?url={quote(url, safe='')}"
         try:
             resp = requests.get(oembed_endpoint, headers=self.headers, timeout=self.timeout)
             if resp.status_code == 200:
