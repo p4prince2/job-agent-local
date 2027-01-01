@@ -152,6 +152,36 @@ class TestContentAgent(unittest.TestCase):
         draft = self.db.query(Draft).filter(Draft.id == res["draft_id"]).first()
         self.assertEqual(draft.platform, "linkedin")
 
+    def test_polish_and_vary_reply_apply_quality_gate(self):
+        """Ensure reply_variation and polished replies still run through the quality gate."""
+        class NoisyLLM(LLMProvider):
+            def check_status(self):
+                return {"online": True, "provider": "noisy"}
+
+            def generate(self, messages, system_prompt=None, temperature=0.7, json_mode=False):
+                return "Great post! Solid quantization trade-off. #AI 🚀"
+
+        noisy_agent = ContentAgent(llm=NoisyLLM())
+        reply_var = Draft(
+            platform="x",
+            type="reply_variation",
+            status="draft",
+            content="Initial reply content"
+        )
+        self.db.add(reply_var)
+        self.db.commit()
+        self.db.refresh(reply_var)
+
+        var_res = noisy_agent.generate_variation(reply_var.id, db=self.db)
+        self.assertNotIn("Great post!", var_res["content"])
+        self.assertNotIn("#AI", var_res["content"])
+        self.assertNotIn("🚀", var_res["content"])
+
+        pol_res = noisy_agent.polish_draft_tone(reply_var.id, tone="concise", db=self.db)
+        self.assertNotIn("Great post!", pol_res["content"])
+        self.assertNotIn("#AI", pol_res["content"])
+        self.assertNotIn("🚀", pol_res["content"])
+
 
 if __name__ == "__main__":
     unittest.main()

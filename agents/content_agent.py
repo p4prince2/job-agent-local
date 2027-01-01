@@ -329,14 +329,15 @@ Original Draft Content:
         if angle_hint:
             prompt += f"\nAngle Preference / Hint: {angle_hint}\n"
 
-        system_prompt = REPLY_PIPELINE_PROMPT if original.type == "reply" else ORIGINAL_POST_PROMPT
+        is_reply_draft = "reply" in (original.type or "").lower()
+        system_prompt = REPLY_PIPELINE_PROMPT if is_reply_draft else ORIGINAL_POST_PROMPT
         response_text = self.llm.generate(
             messages=[{"role": "user", "content": prompt}],
             system_prompt=system_prompt,
             temperature=0.75
         )
 
-        if original.type == "reply":
+        if is_reply_draft:
             cleaned_text = self._apply_reply_quality_gate(response_text)
         elif platform == "linkedin":
             cleaned_text = self._extract_section(response_text, "1. LinkedIn Post") or response_text
@@ -489,6 +490,8 @@ Rules:
         )
 
         cleaned_text = response_text.strip()
+        if "reply" in (original.type or "").lower():
+            cleaned_text = self._apply_reply_quality_gate(cleaned_text)
         if original.platform == "x" and len(cleaned_text) > 280:
             cleaned_text = self._extract_section(response_text, "3. Condensed X (Twitter) Post") or cleaned_text[:280]
 

@@ -50,11 +50,14 @@
       <h3 style="margin-bottom: 0.75rem;">📁 {{ rev1.repo }}</h3>
 
       <div style="display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1rem; font-size: 0.85rem;">
-        <div><strong>Branch:</strong> <code>{{ summary1.git_branch or 'main' }}</code> {% if summary1.git_commit %}({{ summary1.git_commit }}){% endif %}</div>
-        <div><strong>Python Files:</strong> <span class="badge" style="background: var(--bg); border: 1px solid var(--border);">🐍 {{ summary1.python_files_count or 0 }}</span></div>
-        <div><strong>Test Suite:</strong> {% if summary1.has_tests %}✅ Detected ({{ summary1.test_files|length if summary1.test_files else 'Yes' }} files){% else %}⚪ None{% endif %}</div>
-        <div><strong>CI Workflows:</strong> {% if summary1.has_ci_workflows %}🚀 Active ({{ summary1.ci_workflows|join(', ') }}){% else %}⚪ None{% endif %}</div>
-        <div><strong>Dependencies:</strong> <code>{{ summary1.dependency_files|join(', ') if summary1.dependency_files else 'None' }}</code></div>
+        {% set meta1 = summary1.repo_metadata or {} %}
+        {% set struct1 = summary1.structure or {} %}
+        <div><strong>Branch:</strong> <code>{{ summary1.git_branch or meta1.default_branch or 'main' }}</code> {% if summary1.git_commit %}({{ summary1.git_commit }}){% endif %}</div>
+        <div><strong>Python Files:</strong> <span class="badge" style="background: var(--bg); border: 1px solid var(--border);">🐍 {{ summary1.python_files_count if summary1.python_files_count is defined else 'N/A' }}</span></div>
+        <div><strong>Test Suite:</strong> {% if summary1.has_tests or struct1.has_tests %}✅ Detected{% if summary1.test_files %} ({{ summary1.test_files|length }} files){% endif %}{% else %}⚪ None{% endif %}</div>
+        <div><strong>CI Workflows:</strong> {% if summary1.has_ci_workflows or struct1.has_ci_workflows %}🚀 Active{% if summary1.ci_workflows %} ({{ summary1.ci_workflows|join(', ') }}){% endif %}{% else %}⚪ None{% endif %}</div>
+        {% set deps1 = summary1.dependency_files or struct1.dependency_files %}
+        <div><strong>Dependencies:</strong> <code>{{ deps1|join(', ') if deps1 else 'None' }}</code></div>
       </div>
 
       <div style="border-top: 1px solid var(--border); padding-top: 0.75rem;">
@@ -72,11 +75,14 @@
       <h3 style="margin-bottom: 0.75rem;">📁 {{ rev2.repo }}</h3>
 
       <div style="display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1rem; font-size: 0.85rem;">
-        <div><strong>Branch:</strong> <code>{{ summary2.git_branch or 'main' }}</code> {% if summary2.git_commit %}({{ summary2.git_commit }}){% endif %}</div>
-        <div><strong>Python Files:</strong> <span class="badge" style="background: var(--bg); border: 1px solid var(--border);">🐍 {{ summary2.python_files_count or 0 }}</span></div>
-        <div><strong>Test Suite:</strong> {% if summary2.has_tests %}✅ Detected ({{ summary2.test_files|length if summary2.test_files else 'Yes' }} files){% else %}⚪ None{% endif %}</div>
-        <div><strong>CI Workflows:</strong> {% if summary2.has_ci_workflows %}🚀 Active ({{ summary2.ci_workflows|join(', ') }}){% else %}⚪ None{% endif %}</div>
-        <div><strong>Dependencies:</strong> <code>{{ summary2.dependency_files|join(', ') if summary2.dependency_files else 'None' }}</code></div>
+        {% set meta2 = summary2.repo_metadata or {} %}
+        {% set struct2 = summary2.structure or {} %}
+        <div><strong>Branch:</strong> <code>{{ summary2.git_branch or meta2.default_branch or 'main' }}</code> {% if summary2.git_commit %}({{ summary2.git_commit }}){% endif %}</div>
+        <div><strong>Python Files:</strong> <span class="badge" style="background: var(--bg); border: 1px solid var(--border);">🐍 {{ summary2.python_files_count if summary2.python_files_count is defined else 'N/A' }}</span></div>
+        <div><strong>Test Suite:</strong> {% if summary2.has_tests or struct2.has_tests %}✅ Detected{% if summary2.test_files %} ({{ summary2.test_files|length }} files){% endif %}{% else %}⚪ None{% endif %}</div>
+        <div><strong>CI Workflows:</strong> {% if summary2.has_ci_workflows or struct2.has_ci_workflows %}🚀 Active{% if summary2.ci_workflows %} ({{ summary2.ci_workflows|join(', ') }}){% endif %}{% else %}⚪ None{% endif %}</div>
+        {% set deps2 = summary2.dependency_files or struct2.dependency_files %}
+        <div><strong>Dependencies:</strong> <code>{{ deps2|join(', ') if deps2 else 'None' }}</code></div>
       </div>
 
       <div style="border-top: 1px solid var(--border); padding-top: 0.75rem;">

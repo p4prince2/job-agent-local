@@ -2172,6 +2172,41 @@ Architecture diagram with SQLite and local LLM icons.
         run = AgentRun(task_id=1, agent_name="Test", input="x", started_at=naive_start, finished_at=aware_end + timedelta(seconds=2))
         self.assertEqual(run.get_duration_seconds(), 7.0)
 
+    def test_github_compare_renders_remote_metadata(self):
+        import json, uuid
+        from db.session import SessionLocal
+        from db.models import GitHubReview
+
+        uid = uuid.uuid4().hex[:6]
+        remote_summary = json.dumps({
+            "repo_metadata": {"default_branch": f"develop-{uid}"},
+            "structure": {
+                "has_tests": True,
+                "has_ci_workflows": True,
+                "dependency_files": ["pyproject.toml"]
+            }
+        })
+        db = SessionLocal()
+        r1 = GitHubReview(repo=f"org/repo-a-{uid}", summary_json=remote_summary, human_summary="Summary A")
+        r2 = GitHubReview(repo=f"org/repo-b-{uid}", summary_json=remote_summary, human_summary="Summary B")
+        db.add_all([r1, r2])
+        db.commit()
+        r1_id, r2_id = r1.id, r2.id
+        db.close()
+
+        try:
+            resp = self.client.get(f"/github/compare?id1={r1_id}&id2={r2_id}")
+            self.assertEqual(resp.status_code, 200)
+            self.assertIn(f"develop-{uid}", resp.text)
+            self.assertIn("pyproject.toml", resp.text)
+            self.assertIn("Detected", resp.text)
+            self.assertIn("Active", resp.text)
+        finally:
+            db = SessionLocal()
+            db.query(GitHubReview).filter(GitHubReview.id.in_([r1_id, r2_id])).delete(synchronize_session=False)
+            db.commit()
+            db.close()
+
 
 if __name__ == "__main__":
     unittest.main()
