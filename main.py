@@ -158,9 +158,13 @@ def submit_task(
     prompt: str = Form(...),
     db: Session = Depends(get_db)
 ):
+    clean_prompt = prompt.strip()
+    if not clean_prompt:
+        raise HTTPException(status_code=400, detail="Prompt cannot be empty")
+
     # Create task with status 'running' immediately
     new_task = Task(
-        raw_input=prompt.strip(),
+        raw_input=clean_prompt,
         status="running",
         created_at=datetime.now(timezone.utc)
     )
@@ -169,7 +173,7 @@ def submit_task(
     db.refresh(new_task)
 
     # Launch supervisor in background thread
-    background_tasks.add_task(run_supervisor_task, new_task.id, prompt.strip())
+    background_tasks.add_task(run_supervisor_task, new_task.id, clean_prompt)
 
     # Return partial task card with HTMX polling enabled
     context = {"task": new_task}
@@ -1558,11 +1562,18 @@ def repurpose_github_review_endpoint(review_id: int, db: Session = Depends(get_d
     if not rev:
         raise HTTPException(status_code=404, detail="Review not found")
     prompt = f"Technical architectural breakdown and key engineering insights from repository audit of {rev.repo}"
+    repo_str = rev.repo or ""
+    is_remote_slug = (
+        "/" in repo_str
+        and not repo_str.startswith("Local:")
+        and "\\" not in repo_str
+        and ":" not in repo_str
+    )
     context = {
         "github_summary": rev.human_summary,
         "telemetry": rev.summary_json,
-        "repo": rev.repo,
-        "source_url": f"https://github.com/{rev.repo}" if "/" in rev.repo else rev.repo
+        "repo": repo_str,
+        "source_url": f"https://github.com/{repo_str}" if is_remote_slug else repo_str
     }
     default_supervisor.content_agent.execute(prompt, context=context, db=db)
     return RedirectResponse(url="/drafts", status_code=303)

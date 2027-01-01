@@ -2207,6 +2207,41 @@ Architecture diagram with SQLite and local LLM icons.
             db.commit()
             db.close()
 
+    def test_submit_task_rejects_blank_prompt(self):
+        resp = self.client.post("/submit-task", data={"prompt": "   \n\t  "})
+        self.assertEqual(resp.status_code, 400)
+
+    def test_repurpose_local_review_keeps_local_source_ref(self):
+        import uuid
+        from db.session import SessionLocal
+        from db.models import GitHubReview, Draft
+
+        uid = uuid.uuid4().hex[:6]
+        local_label = f"Local: C:/Users/demo/repo-{uid}"
+        db = SessionLocal()
+        rev = GitHubReview(repo=local_label, summary_json="{}", human_summary=f"Local audit {uid}")
+        db.add(rev)
+        db.commit()
+        rev_id = rev.id
+        db.close()
+
+        try:
+            resp = self.client.post(f"/github/repurpose/{rev_id}", follow_redirects=False)
+            self.assertEqual(resp.status_code, 303)
+            db = SessionLocal()
+            drafts = db.query(Draft).filter(Draft.source_ref.ilike(f"%{uid}%")).all()
+            self.assertGreater(len(drafts), 0)
+            for d in drafts:
+                self.assertEqual(d.source_ref, local_label)
+                self.assertNotIn("https://github.com/Local:", d.source_ref)
+            db.close()
+        finally:
+            db = SessionLocal()
+            db.query(Draft).filter(Draft.source_ref.ilike(f"%{uid}%")).delete(synchronize_session=False)
+            db.query(GitHubReview).filter(GitHubReview.id == rev_id).delete(synchronize_session=False)
+            db.commit()
+            db.close()
+
 
 if __name__ == "__main__":
     unittest.main()
