@@ -207,6 +207,23 @@ def system_status_endpoint(db: Session = Depends(get_db)):
     }
 
 
+def _csv_safe_cell(value):
+    """Neutralizes spreadsheet formula injection (OWASP CSV Injection) for exported text cells."""
+    if value is None:
+        return ""
+    if isinstance(value, (int, float)):
+        return value
+    text = str(value)
+    if text and text[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return f"'{text}"
+    return text
+
+
+def _csv_safe_row(values):
+    """Applies _csv_safe_cell to every value in a CSV row."""
+    return [_csv_safe_cell(v) for v in values]
+
+
 def _escape_ics_text(value: str) -> str:
     """Escapes text values per RFC 5545 §3.3.11 (backslash, semicolon, comma, newlines)."""
     return (
@@ -401,7 +418,7 @@ def export_all_tasks_endpoint(
         writer = csv.writer(output)
         writer.writerow(["id", "raw_input", "status", "routed_agents", "executive_summary", "created_at", "completed_at"])
         for t in tasks:
-            writer.writerow([
+            writer.writerow(_csv_safe_row([
                 t.id,
                 t.raw_input,
                 t.status,
@@ -409,7 +426,7 @@ def export_all_tasks_endpoint(
                 t.executive_summary or "",
                 t.created_at.strftime('%Y-%m-%d %H:%M:%S'),
                 t.completed_at.strftime('%Y-%m-%d %H:%M:%S') if t.completed_at else ""
-            ])
+            ]))
         filename = f"tasks_history_{status or 'all'}.csv"
         return Response(
             content=output.getvalue(),
@@ -569,7 +586,7 @@ def export_all_drafts_endpoint(
         writer = csv.writer(output)
         writer.writerow(["id", "platform", "type", "status", "source_ref", "content", "created_at"])
         for d in drafts:
-            writer.writerow([d.id, d.platform, d.type, d.status, d.source_ref or "", d.content, d.created_at.strftime('%Y-%m-%d %H:%M:%S')])
+            writer.writerow(_csv_safe_row([d.id, d.platform, d.type, d.status, d.source_ref or "", d.content, d.created_at.strftime('%Y-%m-%d %H:%M:%S')]))
         filename = f"drafts_{platform or 'all'}.csv"
         return Response(
             content=output.getvalue(),
@@ -888,7 +905,7 @@ def export_work_items_endpoint(
         writer = csv.writer(output)
         writer.writerow(["id", "title", "project_tag", "priority", "status", "due_date", "parent_id", "created_at"])
         for it in items:
-            writer.writerow([it.id, it.title, it.project_tag, it.priority, it.status, it.due_date or "", it.parent_id or "", it.created_at.strftime('%Y-%m-%d %H:%M:%S')])
+            writer.writerow(_csv_safe_row([it.id, it.title, it.project_tag, it.priority, it.status, it.due_date or "", it.parent_id or "", it.created_at.strftime('%Y-%m-%d %H:%M:%S')]))
         filename = f"work_items_{tag or 'all'}.csv"
         return Response(
             content=output.getvalue(),
@@ -1650,7 +1667,7 @@ def export_all_github_reviews_endpoint(
         writer = csv.writer(output)
         writer.writerow(["id", "repo", "created_at", "summary"])
         for r in reviews:
-            writer.writerow([r.id, r.repo, r.created_at.strftime('%Y-%m-%d %H:%M:%S'), r.human_summary])
+            writer.writerow(_csv_safe_row([r.id, r.repo, r.created_at.strftime('%Y-%m-%d %H:%M:%S'), r.human_summary]))
         filename = "github_reviews.csv"
         return Response(
             content=output.getvalue(),
@@ -1792,7 +1809,7 @@ def export_approvals_endpoint(
         writer = csv.writer(output)
         writer.writerow(["id", "action_type", "requested_by_agent", "description", "status", "created_at", "resolved_at"])
         for a in approvals:
-            writer.writerow([
+            writer.writerow(_csv_safe_row([
                 a.id,
                 a.action_type,
                 a.requested_by_agent,
@@ -1800,7 +1817,7 @@ def export_approvals_endpoint(
                 a.status,
                 a.created_at.strftime('%Y-%m-%d %H:%M:%S'),
                 a.resolved_at.strftime('%Y-%m-%d %H:%M:%S') if a.resolved_at else ""
-            ])
+            ]))
         filename = f"approvals_audit_{status or 'all'}.csv"
         return Response(
             content=output.getvalue(),
@@ -1939,7 +1956,7 @@ def export_logs_endpoint(
         writer = csv.writer(output)
         writer.writerow(["id", "created_at", "level", "agent_name", "message"])
         for l in logs:
-            writer.writerow([l.id, l.created_at.strftime('%Y-%m-%d %H:%M:%S'), l.level, l.agent_name, l.message])
+            writer.writerow(_csv_safe_row([l.id, l.created_at.strftime('%Y-%m-%d %H:%M:%S'), l.level, l.agent_name, l.message]))
         filename = f"agent_logs_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}.csv"
         return Response(
             content=output.getvalue(),

@@ -2242,6 +2242,37 @@ Architecture diagram with SQLite and local LLM icons.
             db.commit()
             db.close()
 
+    def test_csv_formula_injection_neutralized(self):
+        import csv, io, uuid
+        from db.session import SessionLocal
+        from db.models import WorkItem
+        from main import _csv_safe_row
+
+        self.assertEqual(
+            _csv_safe_row([42, "=1+1", "+SUM(A1)", "-2", "@cmd", "safe", None]),
+            [42, "'=1+1", "'+SUM(A1)", "'-2", "'@cmd", "safe", ""]
+        )
+
+        uid = uuid.uuid4().hex[:6]
+        db = SessionLocal()
+        item = WorkItem(title=f"=HYPERLINK(\"http://evil\", \"{uid}\")", project_tag="ai_ml", status="todo")
+        db.add(item)
+        db.commit()
+        item_id = item.id
+        db.close()
+
+        try:
+            resp = self.client.get(f"/work/export?q={uid}&format=csv")
+            self.assertEqual(resp.status_code, 200)
+            rows = list(csv.reader(io.StringIO(resp.text)))
+            self.assertEqual(len(rows), 2)
+            self.assertTrue(rows[1][1].startswith("'=HYPERLINK"))
+        finally:
+            db = SessionLocal()
+            db.query(WorkItem).filter(WorkItem.id == item_id).delete(synchronize_session=False)
+            db.commit()
+            db.close()
+
 
 if __name__ == "__main__":
     unittest.main()
